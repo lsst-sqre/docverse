@@ -430,8 +430,10 @@ def client_test_compat(session: nox.Session) -> None:
     session.install(
         "-e",
         "./client",
+        "httpx",
         "pytest",
         "pytest-asyncio",
+        "pytest-httpx2",
         "respx",
         "coverage[toml]",
     )
@@ -448,8 +450,10 @@ def client_test_oldest(session: nox.Session) -> None:
     session.install(
         "-e",
         "./client",
+        "httpx>=0.26",
         "pytest>=8",
         "pytest-asyncio>=0.24",
+        "pytest-httpx2>=1.0.0",
         "respx>=0.21",
         "coverage[toml]>=7",
         env={"UV_RESOLUTION": "lowest-direct"},

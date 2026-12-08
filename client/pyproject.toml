@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dynamic = ["version"]
 dependencies = [
     "click>=8",
-    "httpx>=0.26",
+    "httpx2>=2.0.0",
     "pydantic>=2.5",
 ]
 
@@ -24,8 +24,12 @@ build-backend = "setuptools.build_meta"
 [dependency-groups]
 dev = [
     "coverage[toml]",
+    # respx, which pytest-httpx2 patches onto HTTPX2, still speaks HTTPX:
+    # a mocked route returns an httpx.Response.
+    "httpx",
     "pytest",
     "pytest-asyncio",
+    "pytest-httpx2",
     "respx",
 ]
 

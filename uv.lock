@@ -950,30 +950,34 @@ name = "docverse"
 source = { editable = "client" }
 dependencies = [
     { name = "click" },
-    { name = "httpx" },
+    { name = "httpx2" },
     { name = "pydantic" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "coverage" },
+    { name = "httpx" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "pytest-httpx2" },
     { name = "respx" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8" },
-    { name = "httpx", specifier = ">=0.26" },
+    { name = "httpx2", specifier = ">=2.0.0" },
     { name = "pydantic", specifier = ">=2.5" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", extras = ["toml"] },
+    { name = "httpx" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
+    { name = "pytest-httpx2" },
     { name = "respx" },
 ]
 
