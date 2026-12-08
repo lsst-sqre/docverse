@@ -1,4 +1,4 @@
-# Docverse
+# Docverse 🔭
 
 Docverse is a hosting platform for versioned documentation websites, built by [Rubin Observatory](https://www.lsst.io).
 
