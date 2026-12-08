@@ -8,7 +8,7 @@ from types import SimpleNamespace, TracebackType
 from typing import Any, Self
 from unittest.mock import Mock
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from aiobotocore.session import get_session
@@ -105,7 +105,7 @@ def _record_sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     return delays
 
 
-def _always_throttled(attempts: list[int]) -> httpx.MockTransport:
+def _always_throttled(attempts: list[int]) -> httpx2.MockTransport:
     """Answer every presigned PUT with a ``503`` asking for a 30 s wait.
 
     The ``Retry-After`` sits above the shared 10 s ceiling, so the
@@ -113,11 +113,11 @@ def _always_throttled(attempts: list[int]) -> httpx.MockTransport:
     attempt count shows which attempt budget.
     """
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(503, headers={"Retry-After": "30"})
+        return httpx2.Response(503, headers={"Retry-After": "30"})
 
-    return httpx.MockTransport(handler)
+    return httpx2.MockTransport(handler)
 
 
 @pytest.mark.asyncio
@@ -152,8 +152,8 @@ async def test_factory_with_arq_queue_uses_arq_backend(
 async def test_factory_creates_ltd_client_when_http_client_set(
     db_session: AsyncSession,
 ) -> None:
-    """LtdClient construction needs the shared httpx.AsyncClient."""
-    async with httpx.AsyncClient() as http_client:
+    """LtdClient construction needs the shared httpx2.AsyncClient."""
+    async with httpx2.AsyncClient() as http_client:
         factory = Factory(
             session=db_session,
             logger=_logger(),
@@ -178,14 +178,14 @@ async def test_factory_create_ltd_client_without_http_raises(
         factory.create_ltd_client()
 
 
-def _record_gets(paths: list[str]) -> httpx.MockTransport:
+def _record_gets(paths: list[str]) -> httpx2.MockTransport:
     """Record each request's path and answer it with an empty edition list."""
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         paths.append(request.url.path)
-        return httpx.Response(200, json={"editions": []})
+        return httpx2.Response(200, json={"editions": []})
 
-    return httpx.MockTransport(handler)
+    return httpx2.MockTransport(handler)
 
 
 @pytest.mark.asyncio
@@ -203,8 +203,10 @@ async def test_factory_ltd_client_gets_over_the_ltd_http_client(
     shared_gets: list[str] = []
     ltd_gets: list[str] = []
     async with (
-        httpx.AsyncClient(transport=_record_gets(shared_gets)) as http_client,
-        httpx.AsyncClient(transport=_record_gets(ltd_gets)) as ltd_http_client,
+        httpx2.AsyncClient(transport=_record_gets(shared_gets)) as http_client,
+        httpx2.AsyncClient(
+            transport=_record_gets(ltd_gets)
+        ) as ltd_http_client,
     ):
         factory = Factory(
             session=db_session,
@@ -232,7 +234,7 @@ async def test_factory_ltd_client_falls_back_to_the_shared_client(
     open no LTD client of their own and keep calling LTD as before.
     """
     shared_gets: list[str] = []
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         transport=_record_gets(shared_gets)
     ) as http_client:
         factory = Factory(
@@ -487,7 +489,7 @@ async def test_keeper_sync_service_uses_factory_copy_retry_delay(
     on a transport error (PRD #685), so the operator knob has to arrive
     on the service the keeper-sync worker actually runs.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = Factory(
             session=db_session,
             logger=_logger(),
@@ -506,7 +508,7 @@ async def test_keeper_sync_service_copy_retry_delay_defaults(
     db_session: AsyncSession,
 ) -> None:
     """A Factory built without the knob keeps the service's own default."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = Factory(
             session=db_session,
             logger=_logger(),
@@ -532,7 +534,7 @@ async def test_keeper_sync_service_retires_duplicate_drafts(
     does after the webhook's rewrite (PRD #721); without a retirer the
     worker's service would silently leave it matching every push.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = Factory(
             session=db_session,
             logger=_logger(),
@@ -591,7 +593,7 @@ async def test_copier_destination_uses_keeper_sync_upload_budget(
     """
     delays = _record_sleeps(monkeypatch)
     attempts: list[int] = []
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         transport=_always_throttled(attempts)
     ) as http_client:
         factory = Factory(
@@ -617,7 +619,7 @@ async def test_copier_destination_uses_keeper_sync_upload_budget(
         async with factory.create_build_content_copier_for_org(
             org_id=org_id, service_label="minio"
         ) as copier:
-            with pytest.raises(httpx.HTTPStatusError):
+            with pytest.raises(httpx2.HTTPStatusError):
                 await copier.copy_build(
                     source_prefix="proj/builds/1/",
                     dest_prefix="proj/__builds/1/",
@@ -648,7 +650,7 @@ async def test_objectstore_for_org_keeps_the_shared_upload_budget(
     """
     delays = _record_sleeps(monkeypatch)
     attempts: list[int] = []
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         transport=_always_throttled(attempts)
     ) as http_client:
         factory = Factory(
@@ -668,7 +670,7 @@ async def test_objectstore_for_org_keeps_the_shared_upload_budget(
                 org_id=org_id, service_label="minio"
             )
         async with store:
-            with pytest.raises(httpx.HTTPStatusError):
+            with pytest.raises(httpx2.HTTPStatusError):
                 await store.upload_object(
                     key="proj/__dashboard.html",
                     data=b"<html></html>",
@@ -679,15 +681,15 @@ async def test_objectstore_for_org_keeps_the_shared_upload_budget(
     assert delays == [MAX_BACKOFF_SECONDS] * (DEFAULT_MAX_ATTEMPTS - 1)
 
 
-def _recording_transport(puts: list[str]) -> httpx.MockTransport:
+def _recording_transport(puts: list[str]) -> httpx2.MockTransport:
     """Accept every request, recording each PUT's URL path."""
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         if request.method == "PUT":
             puts.append(request.url.path)
-        return httpx.Response(200)
+        return httpx2.Response(200)
 
-    return httpx.MockTransport(handler)
+    return httpx2.MockTransport(handler)
 
 
 @pytest.mark.asyncio
@@ -705,10 +707,10 @@ async def test_copier_destination_puts_over_the_copy_client(
     shared_puts: list[str] = []
     copy_puts: list[str] = []
     async with (
-        httpx.AsyncClient(
+        httpx2.AsyncClient(
             transport=_recording_transport(shared_puts)
         ) as http_client,
-        httpx.AsyncClient(
+        httpx2.AsyncClient(
             transport=_recording_transport(copy_puts)
         ) as copy_http_client,
     ):
@@ -754,7 +756,7 @@ async def test_copier_destination_falls_back_to_the_shared_client(
     constructed factory (tests, scripts) keeps uploading as before.
     """
     shared_puts: list[str] = []
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         transport=_recording_transport(shared_puts)
     ) as http_client:
         factory = Factory(
@@ -799,10 +801,10 @@ async def test_objectstore_for_org_keeps_the_shared_client(
     shared_puts: list[str] = []
     copy_puts: list[str] = []
     async with (
-        httpx.AsyncClient(
+        httpx2.AsyncClient(
             transport=_recording_transport(shared_puts)
         ) as http_client,
-        httpx.AsyncClient(
+        httpx2.AsyncClient(
             transport=_recording_transport(copy_puts)
         ) as copy_http_client,
     ):
@@ -852,7 +854,7 @@ async def test_copier_destination_uploads_under_the_upload_limiter(
     in_flight = 0
     peak = 0
 
-    async def handler(request: httpx.Request) -> httpx.Response:
+    async def handler(request: httpx2.Request) -> httpx2.Response:
         nonlocal in_flight, peak
         if request.method == "PUT":
             puts.append(request.url.path)
@@ -860,10 +862,10 @@ async def test_copier_destination_uploads_under_the_upload_limiter(
             peak = max(peak, in_flight)
             await asyncio.sleep(0.01)
             in_flight -= 1
-        return httpx.Response(200)
+        return httpx2.Response(200)
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
     ) as copy_http_client:
         factory = Factory(
             session=db_session,
@@ -959,10 +961,10 @@ async def test_build_upload_store_puts_over_the_copy_client(
     shared_puts: list[str] = []
     copy_puts: list[str] = []
     async with (
-        httpx.AsyncClient(
+        httpx2.AsyncClient(
             transport=_recording_transport(shared_puts)
         ) as http_client,
-        httpx.AsyncClient(
+        httpx2.AsyncClient(
             transport=_recording_transport(copy_puts)
         ) as copy_http_client,
     ):
@@ -1009,7 +1011,7 @@ async def test_build_upload_store_uploads_under_the_upload_limiter(
     in_flight = 0
     peak = 0
 
-    async def handler(request: httpx.Request) -> httpx.Response:
+    async def handler(request: httpx2.Request) -> httpx2.Response:
         nonlocal in_flight, peak
         if request.method == "PUT":
             puts.append(request.url.path)
@@ -1017,10 +1019,10 @@ async def test_build_upload_store_uploads_under_the_upload_limiter(
             peak = max(peak, in_flight)
             await asyncio.sleep(0.01)
             in_flight -= 1
-        return httpx.Response(200)
+        return httpx2.Response(200)
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
     ) as copy_http_client:
         factory = Factory(
             session=db_session,

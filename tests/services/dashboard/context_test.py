@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import respx
 import structlog
@@ -641,7 +641,7 @@ async def test_build_raises_when_docverse_not_registered(
         )
         await db_session.commit()
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         discovery = DiscoveryClient(http_client)
         async with db_session.begin():
             builder = _make_builder(db_session, discovery)

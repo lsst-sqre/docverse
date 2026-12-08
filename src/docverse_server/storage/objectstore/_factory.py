@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-import httpx
+import httpx2
 import structlog
 from aiobotocore.session import AioSession
 
@@ -57,7 +57,7 @@ def create_objectstore(
     config: dict[str, Any],
     credentials: dict[str, Any],
     logger: structlog.stdlib.BoundLogger,
-    http_client: httpx.AsyncClient | None = None,
+    http_client: httpx2.AsyncClient | None = None,
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     max_backoff_seconds: float = MAX_BACKOFF_SECONDS,
     upload_limiter: asyncio.Semaphore | None = None,

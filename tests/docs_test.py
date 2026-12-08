@@ -671,7 +671,7 @@ def _phalanx_tags(page: str) -> list[str]:
 def _import_name(cls: type) -> str:
     """Return the dotted name an exception class is imported by.
 
-    ``httpx.TimeoutException`` rather than the private module that
+    ``httpx2.TimeoutException`` rather than the private module that
     defines it, but ``botocore.exceptions.ConnectionError``, since
     botocore does not re-export its exceptions at the top level.
     """
@@ -1395,7 +1395,7 @@ def test_build_content_copied_event_fields_documented() -> None:
 def test_build_retry_transport_errors_documented() -> None:
     """The build-level retry section names every error class it re-runs.
 
-    Read off both retryable tuples, the R2 upload's httpx classes and
+    Read off both retryable tuples, the R2 upload's HTTPX2 classes and
     the LTD download's botocore classes, so widening either one fails
     here until the section that tells an operator what gets re-run says
     so.

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 import httpx
+import httpx2
 import pytest
 import respx
 import sentry_sdk
@@ -154,7 +155,7 @@ async def test_discovery_fans_out_intersected_slugs(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001", "dmtn-002", "sqr-112"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -230,7 +231,7 @@ async def test_discovery_with_wildcard_uses_all_ltd_slugs(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001", "dmtn-002", "sqr-112"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -281,7 +282,7 @@ async def test_discovery_drops_excluded_slugs(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001", "www", "sqr-112"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -343,7 +344,7 @@ async def test_discovery_fans_out_pattern_matches_in_ltd_order(
         mock_discovery, ["sqr-112", "dmtn-001", "sqr-060", "sqr-alpha"]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -399,7 +400,7 @@ async def test_discovery_logs_excluded_count(
         mock_discovery, ["dmtn-001", "www", "test-one", "test-two"]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -444,7 +445,7 @@ async def test_discovery_with_empty_intersection_finalises_run(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -495,7 +496,7 @@ async def test_discovery_marks_run_failed_when_disabled(
             db_session, org_id=org.id, run_id=run_id
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -570,7 +571,7 @@ async def test_discovery_fails_and_alerts_on_a_malformed_ltd_payload(
 
     monkeypatch.setattr(sentry_sdk, "init", _init_with_test_transport)
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -653,7 +654,7 @@ async def test_discovery_reconciles_orphan_children_from_prior_attempt(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -715,7 +716,7 @@ async def test_discovery_skips_slug_with_active_keeper_sync_project(
 
     _mock_ltd_products(mock_discovery, ["pipelines", "dmtn-001"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -794,7 +795,7 @@ async def test_discovery_leaves_recent_unenqueued_children_alone(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -890,7 +891,7 @@ async def test_discovery_reconciles_abandoned_child_and_refans_its_slug(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -982,7 +983,7 @@ async def test_discovery_soft_skips_abandoned_pass_when_backend_is_down(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001", "sqr-112"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1077,7 +1078,7 @@ async def test_discovery_skips_tombstoned_project_slugs(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001", "sqr-112"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1154,7 +1155,7 @@ async def test_discovery_scope_counts_split_tombstones_from_fan_out(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001", "sqr-112", "www"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1263,7 +1264,7 @@ async def test_discovery_lost_race_does_not_truncate_the_fanout(
 
     _mock_ltd_products(mock_discovery, ["dmtn-001", "sqr-112"])
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1335,7 +1336,7 @@ async def test_discovery_lost_race_does_not_truncate_the_fanout(
 
 
 def _preview_service(
-    session: AsyncSession, http_client: httpx.AsyncClient
+    session: AsyncSession, http_client: httpx2.AsyncClient
 ) -> KeeperSyncScopePreviewService:
     """Build the preview service against a live session + HTTP client."""
     org_store = OrganizationStore(session=session, logger=_logger())
@@ -1393,7 +1394,7 @@ async def test_preview_predicts_the_backfill_a_widened_scope_launches(
     ltd_slugs = ["sqr-112", "www", "dmtn-201", "sqr-060"]
     _mock_ltd_products(mock_discovery, ltd_slugs)
 
-    async with httpx.AsyncClient() as preview_http_client:
+    async with httpx2.AsyncClient() as preview_http_client:
         async for session in db_session_dependency():
             # Two short transactions with the LTD fetch in the gap, as
             # the handler drives it — no transaction is held open across
@@ -1428,7 +1429,7 @@ async def test_preview_predicts_the_backfill_a_widened_scope_launches(
         break
     assert tracked_before == {"sqr-112"}
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1520,7 +1521,7 @@ async def test_preview_and_run_report_the_same_scope_counts(
         mock_discovery, ["sqr-112", "www", "sqr-060", "dmtn-201"]
     )
 
-    async with httpx.AsyncClient() as preview_http_client:
+    async with httpx2.AsyncClient() as preview_http_client:
         async for session in db_session_dependency():
             service = _preview_service(session, preview_http_client)
             async with session.begin():
@@ -1533,7 +1534,7 @@ async def test_preview_and_run_report_the_same_scope_counts(
     assert preview.in_scope_slugs == ["sqr-112", "sqr-060"]
     assert preview.tombstoned_slugs == ["sqr-060"]
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1608,7 +1609,7 @@ async def test_discovery_cancel_fails_row_and_run(
     )
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
 
     task = asyncio.create_task(
         keeper_sync_run_discovery(

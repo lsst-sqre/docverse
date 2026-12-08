@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Any
 
-import httpx
+import httpx2
 from aiobotocore.session import AioSession
 from fastapi import Depends, Request, Response
 from pydantic import SecretStr
@@ -94,7 +94,7 @@ class ContextDependency:
         self._superadmin_usernames: list[str] = []
         self._arq_queue_name: str = "arq:queue"
         self._discovery: DiscoveryClient | None = None
-        self._http_client: httpx.AsyncClient | None = None
+        self._http_client: httpx2.AsyncClient | None = None
         self._github_app_id: int | None = None
         self._github_app_private_key: SecretStr | None = None
         self._github_webhook_secret: SecretStr | None = None
@@ -201,7 +201,7 @@ class ContextDependency:
         superadmin_usernames: list[str] | None = None,
         arq_queue_name: str | None = None,
         discovery: DiscoveryClient | None = None,
-        http_client: httpx.AsyncClient | None = None,
+        http_client: httpx2.AsyncClient | None = None,
         github_app_id: int | None = None,
         github_app_private_key: SecretStr | None = None,
         github_webhook_secret: SecretStr | None = None,

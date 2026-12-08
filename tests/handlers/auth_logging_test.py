@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 
 from docverse.models import OrgRole
 from docverse_server.dependencies.context import context_dependency

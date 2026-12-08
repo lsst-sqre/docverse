@@ -14,7 +14,7 @@ import pytest_asyncio
 import structlog
 from fastapi import FastAPI
 from gidgethub import sansio
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from pydantic import SecretStr
 from safir.arq import MockArqQueue
 from safir.dependencies.arq import arq_dependency
@@ -668,7 +668,7 @@ async def test_failing_callback_records_error(
     The exception still escapes the handler unchanged, so the 500 and
     Sentry's capture of it are what they were before the event existed.
     In this ASGI-transport rig the uncaught exception bubbles up through
-    ``httpx`` rather than becoming a response, hence ``pytest.raises``.
+    ``httpx2`` rather than becoming a response, hence ``pytest.raises``.
     """
 
     async def _fail(

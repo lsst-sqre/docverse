@@ -8,7 +8,7 @@ group-type memberships.
 from __future__ import annotations
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 
 from docverse.models import OrgRole
 from docverse_server.dependencies.context import context_dependency

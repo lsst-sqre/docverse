@@ -16,7 +16,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.dependencies.db_session import db_session_dependency
@@ -329,7 +329,7 @@ async def test_dry_run_reports_excluded_paths_per_build(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await excluded_path_scrub(
         ctx,
@@ -438,7 +438,7 @@ async def test_a_failing_build_is_reported_and_the_scrub_continues(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await excluded_path_scrub(
         ctx,
@@ -499,7 +499,7 @@ async def test_a_build_that_fails_once_listed_still_counts_as_examined(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await excluded_path_scrub(
         ctx,
@@ -565,7 +565,7 @@ async def test_progress_is_written_while_the_scrub_runs(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     await excluded_path_scrub(
         ctx,
@@ -596,7 +596,7 @@ async def test_late_delivery_is_skipped(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await excluded_path_scrub(
         ctx,
@@ -625,7 +625,7 @@ async def test_org_without_a_store_fails_the_job(
         queue_job_id = await _seed_queue_job(
             db_session, org_id=org_id, project_id=project_id, dry_run=True
         )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     with pytest.raises(RuntimeError, match="No object store service"):
         await excluded_path_scrub(
@@ -691,7 +691,7 @@ async def test_real_run_removes_excluded_objects_and_corrects_inventory(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await excluded_path_scrub(
         ctx,
@@ -742,7 +742,7 @@ async def _run_scrub(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
     result = await excluded_path_scrub(
-        make_worker_ctx(http_client=httpx.AsyncClient()),
+        make_worker_ctx(http_client=httpx2.AsyncClient()),
         _payload(
             org_id=org_id,
             project_id=project_id,
@@ -1270,7 +1270,7 @@ async def test_reaper_fails_a_dead_scrub_and_leaves_its_builds_alone(
         for build in (scrubbed, unreached)
     }
 
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
     try:
         result = await excluded_path_scrub_reaper(ctx)
     finally:
@@ -1319,7 +1319,7 @@ async def test_completion_event_carries_the_report_counters(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client, events=events)
     try:
         await excluded_path_scrub(
@@ -1375,7 +1375,7 @@ async def test_a_scrub_that_cannot_run_publishes_nothing(
         queue_job_id = await _seed_queue_job(
             db_session, org_id=org_id, project_id=project_id, dry_run=True
         )
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client, events=events)
     try:
         with pytest.raises(RuntimeError, match="No object store service"):

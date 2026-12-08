@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from aiobotocore.session import AioSession, get_session
@@ -50,9 +50,9 @@ def _logger() -> structlog.stdlib.BoundLogger:
 
 def _make_builder(
     *,
-    http_client: httpx.AsyncClient,
-    copy_http_client: httpx.AsyncClient | None = None,
-    ltd_http_client: httpx.AsyncClient | None = None,
+    http_client: httpx2.AsyncClient,
+    copy_http_client: httpx2.AsyncClient | None = None,
+    ltd_http_client: httpx2.AsyncClient | None = None,
     github_app_id: int | None = None,
     github_app_private_key: SecretStr | None = None,
     github_webhook_secret: SecretStr | None = None,
@@ -121,7 +121,7 @@ async def test_builder_threads_copy_concurrency_to_per_job_factory(
     knob onto every per-job factory rather than letting the factory
     fall back to the copier's own default (#517).
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(
             http_client=http_client, keeper_sync_copy_concurrency=3
         )
@@ -140,7 +140,7 @@ async def test_builder_threads_upload_budget_to_per_job_factory(
     so the builder must carry both operator knobs onto every per-job
     factory rather than letting it fall back to the shared defaults.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(
             http_client=http_client,
             keeper_sync_upload_max_attempts=9,
@@ -162,7 +162,7 @@ async def test_builder_threads_copy_retry_delay_to_per_job_factory(
     factory rather than letting the sync service fall back to its own
     default.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(
             http_client=http_client,
             keeper_sync_copy_retry_delay_seconds=3.5,
@@ -183,8 +183,8 @@ async def test_builder_threads_copy_client_to_per_job_factory(
     burst back on the pool the discovery and GitHub calls use.
     """
     async with (
-        httpx.AsyncClient() as http_client,
-        httpx.AsyncClient() as copy_http_client,
+        httpx2.AsyncClient() as http_client,
+        httpx2.AsyncClient() as copy_http_client,
     ):
         builder = _make_builder(
             http_client=http_client, copy_http_client=copy_http_client
@@ -198,7 +198,7 @@ async def test_builder_without_copy_client_copies_over_shared_client(
     db_session: AsyncSession,
 ) -> None:
     """A builder given no copy client leaves copies on the shared one."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(http_client=http_client)
         factory = builder(session=db_session, logger=_logger())
         assert factory.copy_http_client is http_client
@@ -216,8 +216,8 @@ async def test_builder_threads_ltd_client_to_per_job_factory(
     job's edition listings hold a hundred connections to LTD Keeper.
     """
     async with (
-        httpx.AsyncClient() as http_client,
-        httpx.AsyncClient() as ltd_http_client,
+        httpx2.AsyncClient() as http_client,
+        httpx2.AsyncClient() as ltd_http_client,
     ):
         builder = _make_builder(
             http_client=http_client, ltd_http_client=ltd_http_client
@@ -231,7 +231,7 @@ async def test_builder_without_ltd_client_calls_ltd_over_shared_client(
     db_session: AsyncSession,
 ) -> None:
     """A builder given no LTD client leaves LTD calls on the shared one."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(http_client=http_client)
         factory = builder(session=db_session, logger=_logger())
         assert factory.ltd_http_client is http_client
@@ -263,7 +263,7 @@ async def test_worker_ships_with_three_http_clients_and_closes_them(
     copy_http_client = ctx["copy_http_client"]
     ltd_http_client = ctx["ltd_http_client"]
     assert clients == (http_client, copy_http_client, ltd_http_client)
-    assert isinstance(ltd_http_client, httpx.AsyncClient)
+    assert isinstance(ltd_http_client, httpx2.AsyncClient)
     assert ltd_http_client is not http_client
     assert ltd_http_client is not copy_http_client
     assert ltd_http_client.timeout == LTD_HTTP_TIMEOUT
@@ -286,7 +286,7 @@ async def test_worker_startup_validates_when_secrets_set(
     """All secrets set + valid ``GET /app`` → builder stays validated."""
     mock_github.seed_app()
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(
             http_client=http_client,
             github_app_id=mock_github.app_id,
@@ -326,7 +326,7 @@ async def test_worker_startup_disables_feature_on_invalid_key(
     ``GitHubAppNotConfiguredError`` they would hit on a deployment with
     the secrets unset.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(
             http_client=http_client,
             github_app_id=999_999,
@@ -363,7 +363,7 @@ async def test_worker_startup_disables_feature_on_unauthorized_app(
     """A 401 from ``GET /app`` flips the per-job factory off."""
     mock_github.seed_app(status_code=401, body={"message": "Bad credentials"})
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(
             http_client=http_client,
             github_app_id=mock_github.app_id,
@@ -397,7 +397,7 @@ async def test_worker_startup_skips_validation_when_secrets_unset(
     mock_github: GitHubMock,
 ) -> None:
     """Disabled feature on the worker → no GitHub call, no log."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(http_client=http_client)
         with capture_logs() as captured:
             await validate_github_app(
@@ -443,7 +443,7 @@ async def test_worker_factory_builder_shares_one_purge_coalescer(
     synced edition, so a publish burst is many jobs rather than one
     in-process loop.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(http_client=http_client)
         first = builder(session=db_session, logger=_logger())
         second = builder(session=db_session, logger=_logger())
@@ -462,7 +462,7 @@ async def test_worker_factory_builder_shares_one_upload_limiter(
     ``keeper_sync_max_jobs`` projects at once, each in its own job, and
     a limiter per job would multiply the cap by that count.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(http_client=http_client)
         first = builder(session=db_session, logger=_logger())
         second = builder(session=db_session, logger=_logger())
@@ -485,7 +485,7 @@ async def test_worker_factory_builder_shares_one_ltd_source(
     upload cap (PRD #698).
     """
     source = LtdS3Source(logger=_logger())
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(http_client=http_client, ltd_s3_source=source)
         first = builder(session=db_session, logger=_logger())
         second = builder(session=db_session, logger=_logger())
@@ -503,7 +503,7 @@ async def test_builder_without_ltd_source_leaves_copiers_their_own(
     Test ctxs that never copy from S3 need not open a source; their
     copiers then open and close one each, as before.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(http_client=http_client)
         factory = builder(session=db_session, logger=_logger())
 
@@ -522,7 +522,7 @@ async def test_worker_factory_builder_shares_one_aiobotocore_session(
     botocore's S3 service model per copy (PRD #753).
     """
     session = get_session()
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(
             http_client=http_client, aiobotocore_session=session
         )
@@ -544,7 +544,7 @@ async def test_worker_factory_builder_shares_one_objectstore_cache(
     created, so a backfill's copies across jobs share a client (#751).
     """
     cache = ObjectStoreCache(logger=_logger())
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         builder = _make_builder(
             http_client=http_client, objectstore_cache=cache
         )

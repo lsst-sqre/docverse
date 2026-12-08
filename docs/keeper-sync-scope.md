@@ -261,7 +261,7 @@ LTD — it takes one short transaction to read the config, releases it,
 fetches, and takes a second to read the sync state. That is why
 retrying a preview against a slow or hanging LTD costs nothing but the
 outbound requests: it cannot leave pooled Postgres connections sitting
-idle in transaction behind an httpx timeout.
+idle in transaction behind an HTTPX2 timeout.
 
 If the live product listing cannot be read, the preview reports a
 **502** — never a Docverse 500. That covers every way the listing can

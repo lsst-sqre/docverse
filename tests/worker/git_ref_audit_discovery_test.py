@@ -8,7 +8,7 @@ each in-scope org, leaving the other orgs untouched.
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.arq import MockArqQueue
@@ -137,7 +137,7 @@ async def test_discovery_fans_out_per_in_scope_org(
 
         await _seed_org(db_session, slug="gad-empty-org")
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, MAINTENANCE_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -193,7 +193,7 @@ async def test_discovery_with_no_in_scope_orgs_terminates_run_succeeded(
             db_session, org_id=org_id, slug="only-non-gh"
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, MAINTENANCE_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -256,7 +256,7 @@ async def test_discovery_skips_tick_when_prior_run_in_flight(
             git_ref_audit_run_id=existing_run.id,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, MAINTENANCE_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -307,7 +307,7 @@ async def test_discovery_disabled_by_feature_flag(
             repo="docs",
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, MAINTENANCE_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)

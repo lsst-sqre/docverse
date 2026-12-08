@@ -381,7 +381,7 @@ class BuildContentCopier:
             # None`` would suppress the context *and* blank the leaf's
             # cause: ``LtdSourceAccessDeniedError`` is raised ``from``
             # the botocore ``ClientError`` carrying the S3 error code and
-            # HTTP status, and httpx upload errors chain the same way, so
+            # HTTP status, and HTTPX2 upload errors chain the same way, so
             # blanking it leaves Sentry and ``queue_jobs.errors`` holding
             # a bare Docverse wrapper with no underlying fault to triage.
             raise leaf from leaf.__cause__

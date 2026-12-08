@@ -12,7 +12,7 @@ before any of that runs.
 from __future__ import annotations
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 
 from docverse.models import KeeperSyncConfig
 from docverse_server.services.keeper_sync_project import (

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, override
 
 import gidgethub
-import httpx
+import httpx2
 import structlog
 from gidgethub.apps import get_installation_access_token
 from gidgethub.httpx import GitHubAPI
@@ -70,7 +70,7 @@ class InstallationAuth:
 
     Callers (tree fetcher, compare API helper) build absolute URLs from
     ``base_url`` and attach ``Authorization: Bearer {token}`` on each
-    request so the process-wide ``httpx.AsyncClient`` defaults stay
+    request so the process-wide ``httpx2.AsyncClient`` defaults stay
     untouched.
 
     ``installation_id`` is GitHub's stable identifier for the
@@ -183,7 +183,7 @@ class GitHubAppClient:
     Exposes installation-token exchange and a small
     :class:`InstallationAuth` record that downstream helpers (tree
     fetcher, compare API calls) attach to the shared
-    ``httpx.AsyncClient`` on every request — the wrapper never mints
+    ``httpx2.AsyncClient`` on every request — the wrapper never mints
     its own client, so process-wide default headers stay untouched.
     """
 
@@ -191,7 +191,7 @@ class GitHubAppClient:
         self,
         *,
         factory: GitHubAppClientFactory,
-        http_client: httpx.AsyncClient,
+        http_client: httpx2.AsyncClient,
         logger: structlog.stdlib.BoundLogger,
     ) -> None:
         self._factory = factory
@@ -330,9 +330,9 @@ class GitHubAppClient:
 
         Resolves the installation ID, exchanges it for a short-lived
         installation token, and returns an :class:`InstallationAuth` the
-        caller attaches to the shared ``httpx.AsyncClient`` on each
+        caller attaches to the shared ``httpx2.AsyncClient`` on each
         request. The wrapper does not construct an
-        :class:`httpx.AsyncClient` of its own — the process-wide client
+        :class:`httpx2.AsyncClient` of its own — the process-wide client
         from the ``main.py`` lifespan is reused so its default headers
         (used by Gafaelfawr/Repertoire/CDN calls) cannot leak the
         installation token.

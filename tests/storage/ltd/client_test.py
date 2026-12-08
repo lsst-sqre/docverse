@@ -8,6 +8,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 
 import httpx
+import httpx2
 import pytest
 import pytest_asyncio
 import respx
@@ -34,12 +35,12 @@ def _load(name: str) -> dict[str, object]:
 
 
 @pytest_asyncio.fixture
-async def http_client() -> AsyncGenerator[httpx.AsyncClient]:
-    async with httpx.AsyncClient() as client:
+async def http_client() -> AsyncGenerator[httpx2.AsyncClient]:
+    async with httpx2.AsyncClient() as client:
         yield client
 
 
-def _make_client(http_client: httpx.AsyncClient) -> LtdClient:
+def _make_client(http_client: httpx2.AsyncClient) -> LtdClient:
     return LtdClient(
         http_client=http_client,
         base_url=LTD_BASE,
@@ -66,7 +67,7 @@ def _record_sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 @pytest.mark.asyncio
 async def test_get_product_happy_path(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     mock_discovery.get(f"{LTD_BASE}/products/pipelines").mock(
         return_value=httpx.Response(200, json=_load("product_pipelines.json"))
@@ -78,7 +79,7 @@ async def test_get_product_happy_path(
 
 @pytest.mark.asyncio
 async def test_list_products(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     mock_discovery.get(f"{LTD_BASE}/products/").mock(
         return_value=httpx.Response(200, json=_load("products_listing.json"))
@@ -89,7 +90,7 @@ async def test_list_products(
 
 @pytest.mark.asyncio
 async def test_get_edition_by_url_returns_typed_model(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     mock_discovery.get(f"{LTD_BASE}/editions/1").mock(
         return_value=httpx.Response(
@@ -104,7 +105,7 @@ async def test_get_edition_by_url_returns_typed_model(
 
 @pytest.mark.asyncio
 async def test_get_edition_fetches_by_ltd_id(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """An edition is fetched from ``/editions/<id>`` under the base URL."""
     route = mock_discovery.get(f"{LTD_BASE}/editions/1").mock(
@@ -119,7 +120,7 @@ async def test_get_edition_fetches_by_ltd_id(
 
 @pytest.mark.asyncio
 async def test_list_editions_for_product_follows_each_url(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     mock_discovery.get(f"{LTD_BASE}/products/pipelines/editions/").mock(
         return_value=httpx.Response(
@@ -171,7 +172,7 @@ class _FakeEditionServer:
     def __init__(
         self,
         count: int,
-        respond: Callable[[int], Awaitable[httpx.Response]],
+        respond: Callable[[int], Awaitable[httpx2.Response]],
     ) -> None:
         self.urls = [f"{LTD_BASE}/editions/{i}" for i in range(count)]
         self._respond = respond
@@ -181,9 +182,9 @@ class _FakeEditionServer:
         self.cancelled = 0
         self.started: set[int] = set()
 
-    async def handler(self, request: httpx.Request) -> httpx.Response:
+    async def handler(self, request: httpx2.Request) -> httpx2.Response:
         if request.url.path == "/products/pipelines/editions/":
-            return httpx.Response(200, json={"editions": self.urls})
+            return httpx2.Response(200, json={"editions": self.urls})
         index = int(request.url.path.rsplit("/", 1)[-1])
         self.started.add(index)
         self.in_flight += 1
@@ -209,13 +210,13 @@ async def test_list_editions_for_product_bounds_concurrent_gets() -> None:
     would instead open thousands of requests against LTD.
     """
 
-    async def respond(index: int) -> httpx.Response:
+    async def respond(index: int) -> httpx2.Response:
         await asyncio.sleep(0.02)
-        return httpx.Response(200, json=_edition_payload(index))
+        return httpx2.Response(200, json=_edition_payload(index))
 
     server = _FakeEditionServer(3 * _EDITION_FETCH_CONCURRENCY, respond)
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(server.handler)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(server.handler)
     ) as http_client:
         editions = await _make_client(http_client).list_editions_for_product(
             "pipelines"
@@ -234,13 +235,13 @@ async def test_list_editions_for_product_preserves_url_list_order() -> None:
     """
     count = 2 * _EDITION_FETCH_CONCURRENCY
 
-    async def respond(index: int) -> httpx.Response:
+    async def respond(index: int) -> httpx2.Response:
         await asyncio.sleep(0.002 * (count - index))
-        return httpx.Response(200, json=_edition_payload(index))
+        return httpx2.Response(200, json=_edition_payload(index))
 
     server = _FakeEditionServer(count, respond)
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(server.handler)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(server.handler)
     ) as http_client:
         editions = await _make_client(http_client).list_editions_for_product(
             "pipelines"
@@ -250,24 +251,24 @@ async def test_list_editions_for_product_preserves_url_list_order() -> None:
     assert [e.slug for e in editions] == [f"edition-{i}" for i in range(count)]
 
 
-def _connect_error(index: int) -> httpx.Response:
-    request = httpx.Request("GET", f"{LTD_BASE}/editions/{index}")
-    raise httpx.ConnectError("connection refused", request=request)
+def _connect_error(index: int) -> httpx2.Response:
+    request = httpx2.Request("GET", f"{LTD_BASE}/editions/{index}")
+    raise httpx2.ConnectError("connection refused", request=request)
 
 
 @pytest.mark.parametrize(
     ("failure", "expected"),
     [
-        (lambda _: httpx.Response(404), LtdNotFoundError),
-        (lambda _: httpx.Response(401), LtdClientError),
-        (lambda _: httpx.Response(503), LtdClientError),
+        (lambda _: httpx2.Response(404), LtdNotFoundError),
+        (lambda _: httpx2.Response(401), LtdClientError),
+        (lambda _: httpx2.Response(503), LtdClientError),
         (_connect_error, LtdClientError),
     ],
     ids=["not-found", "non-retryable", "retries-exhausted", "transport"],
 )
 @pytest.mark.asyncio
 async def test_list_editions_for_product_failure_cancels_the_rest(
-    failure: Callable[[int], httpx.Response],
+    failure: Callable[[int], httpx2.Response],
     expected: type[LtdClientError],
 ) -> None:
     """A failing edition GET raises as before and cancels its siblings.
@@ -280,15 +281,15 @@ async def test_list_editions_for_product_failure_cancels_the_rest(
     failing_index = 2
     never = asyncio.Event()
 
-    async def respond(index: int) -> httpx.Response:
+    async def respond(index: int) -> httpx2.Response:
         if index == failing_index:
             return failure(index)
         await never.wait()
-        return httpx.Response(200, json=_edition_payload(index))
+        return httpx2.Response(200, json=_edition_payload(index))
 
     server = _FakeEditionServer(3 * _EDITION_FETCH_CONCURRENCY, respond)
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(server.handler)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(server.handler)
     ) as http_client:
         with pytest.raises(LtdClientError) as excinfo:
             await asyncio.wait_for(
@@ -307,7 +308,7 @@ async def test_list_editions_for_product_failure_cancels_the_rest(
 
 @pytest.mark.asyncio
 async def test_404_raises_ltd_not_found(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     mock_discovery.get(f"{LTD_BASE}/products/missing").mock(
         return_value=httpx.Response(404)
@@ -318,7 +319,7 @@ async def test_404_raises_ltd_not_found(
 
 @pytest.mark.asyncio
 async def test_429_with_retry_after_then_success(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """Honours ``Retry-After`` and retries the call to success."""
     route = mock_discovery.get(f"{LTD_BASE}/products/pipelines")
@@ -333,7 +334,7 @@ async def test_429_with_retry_after_then_success(
 
 @pytest.mark.asyncio
 async def test_429_rides_out_a_long_rate_limit_window(
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -360,7 +361,7 @@ async def test_429_rides_out_a_long_rate_limit_window(
 
 @pytest.mark.asyncio
 async def test_429_retry_after_clamped_to_ltd_ceiling(
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -380,7 +381,7 @@ async def test_429_retry_after_clamped_to_ltd_ceiling(
 
 @pytest.mark.asyncio
 async def test_5xx_exhausts_retries_then_raises(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     route = mock_discovery.get(f"{LTD_BASE}/products/pipelines").mock(
         return_value=httpx.Response(503)
@@ -396,18 +397,18 @@ async def test_transport_failure_exhausts_retries_then_raises() -> None:
     """A dropped connection is retried before it becomes a client error."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        raise httpx.ConnectError("connection refused", request=request)
+        raise httpx2.ConnectError("connection refused", request=request)
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
     ) as http_client:
         with pytest.raises(LtdClientError) as excinfo:
             await _make_client(http_client).get_product("pipelines")
 
     assert attempts == [1, 2, 3, 4]
-    assert isinstance(excinfo.value.__cause__, httpx.ConnectError)
+    assert isinstance(excinfo.value.__cause__, httpx2.ConnectError)
 
 
 @pytest.mark.asyncio
@@ -416,29 +417,29 @@ async def test_unsupported_protocol_fails_on_the_first_attempt() -> None:
 
     ``UnsupportedProtocol`` is what a base URL with a typo'd (or
     missing) scheme raises, and every attempt would fail identically.
-    Catching the whole ``httpx.HTTPError`` tree spent four attempts and
+    Catching the whole ``httpx2.HTTPError`` tree spent four attempts and
     four backoff sleeps proving that to itself before reporting the
     operator's mistake.
     """
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        raise httpx.UnsupportedProtocol("unknown scheme")
+        raise httpx2.UnsupportedProtocol("unknown scheme")
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
     ) as http_client:
         with pytest.raises(LtdClientError) as excinfo:
             await _make_client(http_client).get_product("pipelines")
 
     assert attempts == [1]
-    assert isinstance(excinfo.value.__cause__, httpx.UnsupportedProtocol)
+    assert isinstance(excinfo.value.__cause__, httpx2.UnsupportedProtocol)
 
 
 @pytest.mark.asyncio
 async def test_schema_drift_extra_fields_does_not_break(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     payload = _load("product_pipelines.json")
     payload["mystery_field"] = "future_lts_addition"
@@ -451,7 +452,7 @@ async def test_schema_drift_extra_fields_does_not_break(
 
 @pytest.mark.asyncio
 async def test_non_retryable_error_status_raises(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """Non-retryable 4xx (e.g. 401) surfaces as LtdClientError immediately."""
     route = mock_discovery.get(f"{LTD_BASE}/products/pipelines").mock(
@@ -464,11 +465,11 @@ async def test_non_retryable_error_status_raises(
 
 @pytest.mark.asyncio
 async def test_redirect_status_raises_client_error(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """A 3xx is a failed call, not a body to parse.
 
-    Nothing in this codebase constructs an ``httpx.AsyncClient`` that
+    Nothing in this codebase constructs an ``httpx2.AsyncClient`` that
     follows redirects, so an SSO gateway or a moved-endpoint 302 in
     front of LTD hands back a login page instead of the product JSON.
     Treating "not an error status" as success sent that page into
@@ -603,7 +604,7 @@ def test_ltd_client_error_handles_missing_status_and_body() -> None:
     """Network-error raise sites have neither status nor body.
 
     The constructor must accept ``status_code=None`` / ``body=None``
-    (the ``httpx.HTTPError`` and "exhausted retries" sites in
+    (the ``httpx2.HTTPError`` and "exhausted retries" sites in
     ``_get_json``) and ``to_sentry`` must omit the missing tag rather
     than emit ``"None"`` strings.
     """
@@ -622,7 +623,7 @@ def test_ltd_client_error_handles_missing_status_and_body() -> None:
 
 @pytest.mark.asyncio
 async def test_non_retryable_error_carries_status_and_body(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """A non-retryable error reaches the raise site with response context.
 

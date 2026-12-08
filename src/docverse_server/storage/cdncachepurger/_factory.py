@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import httpx
+import httpx2
 import structlog
 
 from ._cloudflare import CloudflareCachePurger
@@ -60,7 +60,7 @@ def create_cdn_cache_purger(
     config: dict[str, Any],
     credentials: dict[str, Any],
     logger: structlog.stdlib.BoundLogger,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
 ) -> CdnCachePurger:
     """Create a CdnCachePurger from service config and credentials.
 
@@ -77,7 +77,7 @@ def create_cdn_cache_purger(
     logger
         Bound logger for contextual logging.
     http_client
-        Shared ``httpx.AsyncClient`` used to issue requests.
+        Shared ``httpx2.AsyncClient`` used to issue requests.
 
     Returns
     -------

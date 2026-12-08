@@ -9,7 +9,7 @@ from time import monotonic
 from types import TracebackType
 from typing import IO, Self
 
-import httpx
+import httpx2
 import structlog
 from aiobotocore.client import AioBaseClient
 from aiobotocore.session import AioSession, ClientCreatorContext, get_session
@@ -123,7 +123,7 @@ class S3ObjectStore:
         secret_access_key: str,
         region: str = "",
         logger: structlog.stdlib.BoundLogger,
-        http_client: httpx.AsyncClient | None = None,
+        http_client: httpx2.AsyncClient | None = None,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         base_backoff_seconds: float = DEFAULT_BASE_BACKOFF_SECONDS,
         max_backoff_seconds: float = MAX_BACKOFF_SECONDS,
@@ -273,7 +273,7 @@ class S3ObjectStore:
         client, whose standard retry mode already covers the transient
         5xx and throttling responses, exactly as it does for
         :meth:`list_objects` and :meth:`delete_object`. The
-        ``_http_retry`` helper this module also uses is httpx-specific
+        ``_http_retry`` helper this module also uses is HTTPX2-specific
         and drives the presigned PUT path — the one request this store
         issues outside aiobotocore — so it has nothing to wrap here.
 
@@ -420,7 +420,7 @@ class S3ObjectStore:
     async def _upload_via_presigned_url(
         self,
         *,
-        http_client: httpx.AsyncClient,
+        http_client: httpx2.AsyncClient,
         key: str,
         data: bytes,
         content_type: str,
@@ -442,12 +442,12 @@ class S3ObjectStore:
 
         Raises
         ------
-        httpx.HTTPStatusError
+        httpx2.HTTPStatusError
             If the destination returns any non-2xx status that is not
             worth retrying (including a 3xx redirect, which this client
             does not follow), or keeps returning a retryable one until
             the attempt budget is exhausted.
-        httpx.TransportError
+        httpx2.TransportError
             If the transport keeps failing until the attempt budget is
             exhausted, or fails in a way a retry cannot fix.
 
@@ -457,12 +457,12 @@ class S3ObjectStore:
         ``elapsed_seconds`` — how long the object was tried, backoff
         included — so the Sentry event for an outage says whether the
         budget or the outage was too short. The transport line logs the
-        exception's ``repr`` because ``str(httpx.ConnectTimeout())`` is
+        exception's ``repr`` because ``str(httpx2.ConnectTimeout())`` is
         the empty string.
         """
         logger = self._logger.bind(key=key)
 
-        async def send() -> httpx.Response:
+        async def send() -> httpx2.Response:
             # Sign afresh on every attempt. The signature is only valid
             # for _UPLOAD_URL_EXPIRES_SECONDS, and a retry sequence that
             # honours a long Retry-After can outlive that window; signing

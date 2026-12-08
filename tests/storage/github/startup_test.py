@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import MutableMapping
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from pydantic import SecretStr
@@ -58,7 +58,7 @@ async def test_skips_when_secrets_unset() -> None:
     """Disabled feature → no network call, no log, no state mutation."""
     state = _FakeState(enabled=False)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         with capture_logs() as captured:
             await validate_github_app(
                 state=state,
@@ -81,7 +81,7 @@ async def test_logs_info_when_validation_succeeds(
     mock_github.seed_app()
     state = _FakeState(enabled=True, app_id=mock_github.app_id)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         with capture_logs() as captured:
             await validate_github_app(
                 state=state,
@@ -108,7 +108,7 @@ async def test_disables_feature_on_malformed_key() -> None:
     """Malformed PEM → ERROR log, ``set_github_app_validated(False)``."""
     state = _FakeState(enabled=True, app_id=12345)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         with capture_logs() as captured:
             await validate_github_app(
                 state=state,
@@ -138,7 +138,7 @@ async def test_disables_feature_on_unauthorized_app_response(
     mock_github.seed_app(status_code=401, body={"message": "Bad credentials"})
     state = _FakeState(enabled=True, app_id=mock_github.app_id)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         with capture_logs() as captured:
             await validate_github_app(
                 state=state,

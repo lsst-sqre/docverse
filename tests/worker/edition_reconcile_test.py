@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 from types import TracebackType
 from typing import Any, Self
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.arq import MockArqQueue
@@ -263,7 +263,7 @@ async def test_edition_reconcile_redrives_a_lost_publish(
         queue_job_id = await _seed_reconcile_job(db_session, org_id=org_id)
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
 
     result = await edition_reconcile(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
@@ -313,7 +313,7 @@ async def test_edition_reconcile_is_idempotent_across_ticks(
         first_job_id = await _seed_reconcile_job(db_session, org_id=org_id)
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     await edition_reconcile(
         ctx, _payload(org_id=org_id, queue_job_id=first_job_id)
     )
@@ -356,7 +356,7 @@ async def test_edition_reconcile_skips_a_row_it_did_not_claim(
         )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
 
     result = await edition_reconcile(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
@@ -621,7 +621,7 @@ async def test_edition_reconcile_republishes_a_hand_deleted_pointer(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     result = await edition_reconcile(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
     )
@@ -676,7 +676,7 @@ async def test_edition_reconcile_leaves_a_converged_org_alone(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     result = await edition_reconcile(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
     )
@@ -773,7 +773,7 @@ async def test_edition_reconcile_leaves_a_rolled_back_edition_alone(
     # The publish the rollback enqueued runs to completion, which is the
     # writer whose row choice this test is really about.
     publish_ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), job_id="test-rollback-publish-job"
+        http_client=httpx2.AsyncClient(), job_id="test-rollback-publish-job"
     )
     publish_result = await publish_edition(publish_ctx, publish_payload)
     await publish_ctx["http_client"].aclose()
@@ -794,7 +794,7 @@ async def test_edition_reconcile_leaves_a_rolled_back_edition_alone(
         queue_job_id = await _seed_reconcile_job(db_session, org_id=org_id)
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     result = await edition_reconcile(
         ctx,
         _payload(org_id=org_id, queue_job_id=queue_job_id, org_slug=org_slug),
@@ -847,7 +847,7 @@ async def test_edition_reconcile_deletes_a_tombstoned_editions_key(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     result = await edition_reconcile(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
     )
@@ -893,7 +893,7 @@ async def test_edition_reconcile_never_opens_a_publisher_without_a_cdn(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     result = await edition_reconcile(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
     )
@@ -949,7 +949,7 @@ async def test_edition_reconcile_survives_one_failing_unpublish(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     result = await edition_reconcile(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
     )
@@ -998,7 +998,7 @@ async def test_edition_reconcile_reports_what_the_edge_answered_with(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     await edition_reconcile(
         ctx,
         _payload(
@@ -1053,7 +1053,7 @@ async def test_edition_reconcile_names_every_edition_it_repaired(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     with capture_logs() as logs:
         result = await edition_reconcile(
             ctx,
@@ -1111,7 +1111,7 @@ async def test_edition_reconcile_keeps_a_clean_tick_at_debug(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     with capture_logs() as logs:
         await edition_reconcile(
             ctx,
@@ -1177,7 +1177,7 @@ async def test_edition_reconcile_publishes_a_drifted_orgs_tally(
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
     result = await edition_reconcile(
         ctx,
@@ -1248,7 +1248,7 @@ async def test_edition_reconcile_publishes_a_clean_orgs_zero_tally(
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
     await edition_reconcile(
         ctx,
@@ -1311,7 +1311,7 @@ async def test_edition_reconcile_pages_once_for_a_drifted_org(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     with sentry_init_fixture() as init:
         init(environment="test")
         captured = capture_events_fixture(monkeypatch)()
@@ -1372,7 +1372,7 @@ async def test_edition_reconcile_pages_nobody_for_a_clean_org(
     )
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     with sentry_init_fixture() as init:
         init(environment="test")
         captured = capture_events_fixture(monkeypatch)()
@@ -1426,7 +1426,7 @@ async def test_edition_reconcile_cancel_fails_the_row(
     hang = HangUntilCancelled()
     monkeypatch.setattr(EditionReconcileService, "reconcile_org", hang)
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
 
     async def _backdate() -> None:
         if started_ago is None:

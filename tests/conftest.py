@@ -18,15 +18,16 @@ from contextlib import AsyncExitStack  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import Any  # noqa: E402
 
-import httpx  # noqa: E402
+import httpx2  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
+import pytest_httpx2  # noqa: E402, F401  (registers _HTTPX2_MOCKER)
 import respx  # noqa: E402
 import sentry_sdk  # noqa: E402
 import structlog  # noqa: E402
 from asgi_lifespan import LifespanManager  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
-from httpx import ASGITransport, AsyncClient  # noqa: E402
+from httpx2 import ASGITransport, AsyncClient  # noqa: E402
 from rubin.repertoire import DiscoveryClient, register_mock_discovery  # noqa: E402
 from safir.arq import MockArqQueue  # noqa: E402
 from safir.database import create_database_engine  # noqa: E402
@@ -88,6 +89,19 @@ __all__ = [
 
 _DISCOVERY_FIXTURE = Path(__file__).parent / "data" / "discovery.json"
 
+_HTTPX_MOCKER = "httpcore"
+"""The respx mocker for the original HTTPX, which is respx's default."""
+
+_HTTPX2_MOCKER = "httpcore2"
+"""The respx mocker for HTTPX2, which pytest-httpx2 registers.
+
+respx does not support HTTPX2 natively yet. pytest-httpx2 adds a mocker
+that patches httpcore2 the way respx patches httpcore, and its
+``httpx2_mock`` fixture is ``respx.mock(using="httpcore2")``. The
+routers here are built the same way rather than from that fixture
+because they need their own options and one of them is not a fixture.
+"""
+
 
 class SessionLifespan:
     """The suite's single run of the application lifespan.
@@ -126,7 +140,9 @@ class SessionLifespan:
             return
         stack = AsyncExitStack()
         with respx.mock(
-            assert_all_called=False, assert_all_mocked=False
+            using=_HTTPX2_MOCKER,
+            assert_all_called=False,
+            assert_all_mocked=False,
         ) as router:
             register_mock_discovery(router, _DISCOVERY_FIXTURE)
             await stack.enter_async_context(LifespanManager(self._app))
@@ -172,8 +188,28 @@ def mock_discovery() -> Iterator[respx.Router]:
 
     Passes through any other HTTP requests so the ASGI transport used by
     the FastAPI test client still reaches the app.
+
+    The router is patched onto httpcore2, the transport under the HTTPX2
+    clients that Docverse, Safir, and gidgethub all use. respx itself
+    still speaks HTTPX, so a route's ``return_value`` stays an
+    ``httpx.Response`` and a side effect still receives an
+    ``httpx.Request``; only an exception that a route raises for the
+    application to catch has to be an ``httpx2`` one.
+
+    A second router, with no routes, is patched onto httpcore, the
+    transport under the original HTTPX. The server no longer makes
+    requests with HTTPX, so a test that builds an ``httpx.AsyncClient``
+    has a leftover that the first router cannot see. This one fails that
+    request as unmocked rather than letting it reach the network.
     """
-    with respx.mock(assert_all_called=False, assert_all_mocked=False) as mock:
+    with (
+        respx.mock(using=_HTTPX_MOCKER, assert_all_called=False),
+        respx.mock(
+            using=_HTTPX2_MOCKER,
+            assert_all_called=False,
+            assert_all_mocked=False,
+        ) as mock,
+    ):
         register_mock_discovery(mock, _DISCOVERY_FIXTURE)
         yield mock
 
@@ -203,7 +239,7 @@ def mock_github(
 @pytest_asyncio.fixture
 async def discovery_client() -> AsyncGenerator[DiscoveryClient]:
     """Return a ``DiscoveryClient`` backed by the autouse respx mock."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         yield DiscoveryClient(http_client)
 
 
@@ -341,7 +377,7 @@ async def app(
 
 @pytest_asyncio.fixture
 async def client(app: FastAPI) -> AsyncGenerator[AsyncClient]:
-    """Return an ``httpx.AsyncClient`` configured to talk to the test app."""
+    """Return an ``httpx2.AsyncClient`` configured to talk to the test app."""
     async with AsyncClient(
         base_url="https://example.com/",
         transport=ASGITransport(app=app),

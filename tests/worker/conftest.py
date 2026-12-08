@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
-import httpx
+import httpx2
 from aiobotocore.session import AioSession
 from cryptography.fernet import Fernet
 from pydantic import SecretStr
@@ -50,8 +50,8 @@ verify_worker_isolation(
 
 def make_worker_ctx(
     *,
-    http_client: httpx.AsyncClient,
-    copy_http_client: httpx.AsyncClient | None = None,
+    http_client: httpx2.AsyncClient,
+    copy_http_client: httpx2.AsyncClient | None = None,
     arq_queue: MockArqQueue | None = None,
     job_id: str | None = None,
     encryptor: CredentialEncryptor | None = None,

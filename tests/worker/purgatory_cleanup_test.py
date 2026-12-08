@@ -15,7 +15,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.dependencies.db_session import db_session_dependency
@@ -280,7 +280,7 @@ async def test_purgatory_cleanup_reclaims_expired_builds_oldest_first(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await purgatory_cleanup(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
@@ -400,7 +400,7 @@ async def test_purgatory_cleanup_stops_at_the_cap_oldest_first(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await purgatory_cleanup(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
@@ -474,7 +474,7 @@ async def test_purgatory_cleanup_holds_back_a_served_build(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     with capture_logs() as logs:
         result = await purgatory_cleanup(
@@ -543,7 +543,7 @@ async def test_purgatory_cleanup_counts_a_failed_build_and_carries_on(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await purgatory_cleanup(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
@@ -612,7 +612,7 @@ async def test_purgatory_cleanup_leaves_finished_builds_stamped_on_crash(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     with pytest.raises(_Crash):
         await purgatory_cleanup(
@@ -669,7 +669,7 @@ async def test_purgatory_cleanup_skips_a_build_restored_before_reclaim(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await purgatory_cleanup(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job_id)
@@ -723,7 +723,7 @@ async def test_purgatory_cleanup_reports_a_restore_that_lost_the_content(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     with capture_logs() as logs:
         result = await purgatory_cleanup(
@@ -774,7 +774,7 @@ async def test_purgatory_cleanup_fails_when_no_staging_store_is_configured(
         )
         queue_job_id = await _seed_queue_job(db_session, org_id=org_id)
 
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     with pytest.raises(RuntimeError, match="No object store service"):
         await purgatory_cleanup(
@@ -814,7 +814,7 @@ async def test_purgatory_cleanup_cancel_fails_the_row(
         queue_job_id = await _seed_queue_job(db_session, org_id=org_id)
     hang = HangUntilCancelled()
     monkeypatch.setattr(Factory, "create_objectstore_for_org", hang)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     task = asyncio.create_task(
         purgatory_cleanup(
@@ -870,7 +870,7 @@ async def test_purgatory_cleanup_skips_a_late_delivered_job(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     result = await purgatory_cleanup(
         ctx, _payload(org_id=org_id, queue_job_id=queue_job.id)
@@ -994,7 +994,7 @@ async def test_purgatory_cleanup_publishes_its_tick_and_its_reaps(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client, events=events)
 
     result = await purgatory_cleanup(
@@ -1073,7 +1073,7 @@ async def test_purgatory_cleanup_publishes_no_reap_for_a_lost_stamp(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client, events=events)
 
     result = await purgatory_cleanup(

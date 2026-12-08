@@ -19,7 +19,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse, StreamingResponse
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from safir.metrics import MockEventPublisher
 from starlette.types import Message, Receive, Scope, Send
 from structlog.testing import capture_logs

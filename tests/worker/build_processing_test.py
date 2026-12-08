@@ -15,7 +15,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import IO, Any
 
-import httpx
+import httpx2
 import pytest
 import respx
 import sentry_sdk
@@ -267,7 +267,7 @@ async def test_build_processing_updates_edition(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-job-1",
     )
     payload: dict[str, Any] = {
@@ -367,7 +367,7 @@ async def test_build_processing_stores_manifest_content_hash(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-content-hash",
     )
     payload: dict[str, Any] = {
@@ -445,7 +445,7 @@ async def test_build_processing_empty_tarball_stores_empty_manifest_hash(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-empty-tarball",
     )
     payload: dict[str, Any] = {
@@ -510,7 +510,7 @@ async def test_build_processing_publishes_build_processed(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-metrics",
         events=events,
     )
@@ -610,7 +610,7 @@ async def _process_staged_tarball(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id=job_id,
         events=events,
     )
@@ -814,7 +814,7 @@ async def test_build_processing_uploads_on_the_copy_transport(
     in_flight = 0
     peak = 0
 
-    async def handler(request: httpx.Request) -> httpx.Response:
+    async def handler(request: httpx2.Request) -> httpx2.Response:
         nonlocal in_flight, peak
         if request.method == "PUT":
             puts.append(request.url.path)
@@ -822,13 +822,13 @@ async def test_build_processing_uploads_on_the_copy_transport(
             peak = max(peak, in_flight)
             await asyncio.sleep(0.01)
             in_flight -= 1
-        return httpx.Response(200)
+        return httpx2.Response(200)
 
-    copy_http_client = httpx.AsyncClient(
-        transport=httpx.MockTransport(handler)
+    copy_http_client = httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
     )
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         copy_http_client=copy_http_client,
         keeper_sync_upload_limiter=asyncio.Semaphore(1),
         job_id=job_id,
@@ -1167,7 +1167,7 @@ async def test_build_processing_removes_the_spooled_tarball(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), job_id=job_id)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), job_id=job_id)
     payload: dict[str, Any] = {
         "org_id": org.id,
         "org_slug": org.slug,
@@ -1265,7 +1265,7 @@ async def test_build_processing_upload_error_stops_the_unpack(
     monkeypatch.setattr(
         Factory, "create_objectstore_for_org", _mock_create_objectstore(store)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), job_id=job_id)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), job_id=job_id)
     payload: dict[str, Any] = {
         "org_id": org.id,
         "org_slug": org.slug,
@@ -1323,7 +1323,7 @@ async def test_build_processing_uses_stored_storage_prefix(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-prefix",
     )
     payload: dict[str, Any] = {
@@ -1394,7 +1394,7 @@ async def test_build_processing_edition_failure_no_build_fail(
     monkeypatch.setattr(EditionTrackingService, "track_build", _broken_track)
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-job-2",
     )
     payload: dict[str, Any] = {
@@ -1471,7 +1471,7 @@ async def test_build_processing_enqueues_publish_edition(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         arq_queue=mock_arq,
         job_id="test-arq-publish-1",
     )
@@ -1595,7 +1595,7 @@ async def test_build_processing_embeds_hateoas_urls(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-hateoas",
     )
     payload: dict[str, Any] = {
@@ -1681,7 +1681,7 @@ async def test_build_processing_omits_urls_when_docverse_unregistered(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-nourl",
     )
     payload: dict[str, Any] = {
@@ -1783,7 +1783,7 @@ async def test_build_processing_skips_url_resolution_when_no_updates(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-noupdate",
     )
     payload: dict[str, Any] = {
@@ -1877,7 +1877,7 @@ async def test_build_processing_skips_stale_build(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-stale",
         events=events,
     )
@@ -2025,7 +2025,7 @@ async def test_build_processing_stale_build_retired_before_skip(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id=job_id,
         events=events,
     )
@@ -2138,7 +2138,7 @@ async def test_build_processing_deleted_superseder_publishes(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-deleted-superseder",
     )
     payload: dict[str, Any] = {
@@ -2242,7 +2242,7 @@ async def test_build_processing_skips_deleted_build(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-deleted",
         events=events,
     )
@@ -2339,7 +2339,7 @@ async def test_build_processing_deleted_build_already_cancelled(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-deleted-cancelled",
     )
     payload: dict[str, Any] = {
@@ -2467,7 +2467,7 @@ async def test_build_processing_build_row_vanished_before_work(
     fired = _install_dropping_lock_service(monkeypatch, build.id)
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-vanished-before-work",
         events=events,
     )
@@ -2646,7 +2646,7 @@ async def test_build_processing_build_deleted_mid_upload(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-deleted-mid-upload",
         events=events,
     )
@@ -2773,7 +2773,7 @@ async def test_build_processing_build_failed_mid_upload(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-failed-mid-upload",
         events=events,
     )
@@ -2900,7 +2900,7 @@ async def test_build_processing_reaped_job_and_build_mid_upload(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-reaped-mid-upload",
         events=events,
     )
@@ -2992,7 +2992,7 @@ async def test_build_processing_build_superseded_mid_upload(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-superseded-mid-upload",
         events=events,
     )
@@ -3094,7 +3094,7 @@ async def test_build_processing_build_row_vanished_mid_upload(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-vanished-mid-upload",
         events=events,
     )
@@ -3226,7 +3226,7 @@ async def test_build_processing_pending_row_mid_upload_raises(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-pending-mid-upload",
         events=events,
     )
@@ -3327,7 +3327,7 @@ async def test_build_processing_completed_row_mid_upload_raises(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-completed-mid-upload",
         events=events,
     )
@@ -3438,7 +3438,7 @@ async def test_build_processing_soft_deleted_row_mid_upload_closes_out(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-soft-deleted-mid-upload",
         events=events,
     )
@@ -3558,7 +3558,7 @@ async def test_build_processing_deleted_completed_row_mid_upload_closes_out(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-deleted-completed-mid-upload",
         events=events,
     )
@@ -3689,7 +3689,7 @@ async def test_build_processing_skips_tracking_for_deleted_build(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         arq_queue=mock_arq,
         job_id="test-arq-deleted-after-completion",
     )
@@ -3810,7 +3810,7 @@ async def test_build_processing_skips_tracking_for_non_completed_build(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         arq_queue=mock_arq,
         job_id="test-arq-cancelled-after-completion",
     )
@@ -3916,7 +3916,7 @@ async def test_build_processing_failure_after_delete_still_fails_job(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-deleted-then-failed",
     )
     payload: dict[str, Any] = {
@@ -4027,7 +4027,7 @@ async def test_build_processing_failure_after_reap_still_closes_out(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-reaped-then-failed",
         events=events,
     )
@@ -4161,7 +4161,7 @@ async def test_build_processing_failure_fails_the_job_before_the_build(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-failure-lock-order",
     )
     payload: dict[str, Any] = {
@@ -4228,7 +4228,7 @@ async def test_build_processing_deleted_reaped_build_reports_no_success(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-deleted-reaped",
         events=events,
     )
@@ -4328,7 +4328,7 @@ async def test_build_processing_stale_reaped_build_reports_no_success(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-stale-reaped",
         events=events,
     )
@@ -4465,7 +4465,7 @@ async def test_build_processing_publish_enqueue_failure_leaves_db_consistent(
     monkeypatch.setattr(ArqQueueBackend, "enqueue", failing_enqueue)
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         arq_queue=mock_arq,
         job_id="test-arq-publish-fail",
     )
@@ -4593,7 +4593,7 @@ async def test_build_processing_acquires_build_lock_before_object_store(
     events = install_recording_lock_service(monkeypatch)
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-lock-bp",
     )
     payload: dict[str, Any] = {
@@ -4672,7 +4672,7 @@ async def test_build_processing_nested_lock_sequence(
     events = install_recording_lock_service(monkeypatch)
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-lock-nested",
     )
     payload: dict[str, Any] = {
@@ -4775,7 +4775,7 @@ async def test_build_processing_drives_row_not_yet_stamped(
     # ``job_id`` is the arq id the dispatcher is about to stamp on the
     # row; no row carries it yet, so a backend_job_id lookup would miss.
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-arq-unstamped",
     )
     payload: dict[str, Any] = {
@@ -4863,7 +4863,7 @@ async def test_worker_delivery_racing_the_commit_cannot_be_reaped(
             self, job_type, payload, queue_name=queue_name
         )
         if job_type == "build_processing":
-            worker_client = httpx.AsyncClient()
+            worker_client = httpx2.AsyncClient()
             worker_ctx = make_worker_ctx(
                 http_client=worker_client, job_id=enqueued.id
             )
@@ -4909,7 +4909,7 @@ async def test_worker_delivery_racing_the_commit_cannot_be_reaped(
 
     # A reaper whose backend has no record of the arq job at all — the
     # exact condition the abandoned sweep fails a queued row on.
-    reaper_client = httpx.AsyncClient()
+    reaper_client = httpx2.AsyncClient()
     reaper_ctx = make_worker_ctx(http_client=reaper_client)
     try:
         assert await build_processing_reaper(reaper_ctx) == "completed"
@@ -5023,7 +5023,7 @@ async def test_build_processing_holds_the_build_across_its_completion(
         )
 
         ctx = make_worker_ctx(
-            http_client=httpx.AsyncClient(),
+            http_client=httpx2.AsyncClient(),
             job_id="test-arq-delete-after-guard",
             events=events,
         )
@@ -5126,7 +5126,7 @@ async def test_staging_delete_runs_after_the_completion_commits(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-staging-delete",
     )
     payload: dict[str, Any] = {
@@ -5191,7 +5191,7 @@ async def test_failed_staging_delete_still_completes_the_build(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-staging-delete-fails",
     )
     payload: dict[str, Any] = {
@@ -5289,7 +5289,7 @@ async def test_build_processing_cancel_fails_the_job_and_the_build(
         _mock_create_objectstore(mock_store),
     )
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), job_id="test-arq-build-cancel"
+        http_client=httpx2.AsyncClient(), job_id="test-arq-build-cancel"
     )
     payload: dict[str, Any] = {
         "org_id": org.id,
@@ -5421,7 +5421,7 @@ async def test_build_processing_revives_lifecycle_deleted_edition(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         arq_queue=mock_arq,
         job_id="test-arq-revive",
         events=events,
@@ -5507,7 +5507,7 @@ async def test_build_processing_skips_manually_deleted_edition_quietly(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         arq_queue=mock_arq,
         job_id="test-arq-manual",
         events=events,

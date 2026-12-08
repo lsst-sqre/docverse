@@ -4,7 +4,7 @@ The product listing is the one LTD call both the keeper-sync worker and
 the synchronous scope-preview endpoint make, so its failure modes have
 to be a single, typed family: every call site maps ``LtdProductsError``
 onto its own policy (the worker fails the run and alerts; the preview
-answers 502) and none of them has to catch ``httpx`` — or, as issue
+answers 502) and none of them has to catch ``httpx2`` — or, as issue
 #675 found, ``json.JSONDecodeError`` and ``AttributeError`` leaking
 out of an LTD 200 whose body is an HTML maintenance page.
 """
@@ -15,6 +15,7 @@ import json
 from collections.abc import AsyncGenerator
 
 import httpx
+import httpx2
 import pytest
 import pytest_asyncio
 import respx
@@ -32,12 +33,12 @@ PRODUCTS_URL = f"{LTD_BASE}/products/"
 
 
 @pytest_asyncio.fixture
-async def http_client() -> AsyncGenerator[httpx.AsyncClient]:
-    async with httpx.AsyncClient() as client:
+async def http_client() -> AsyncGenerator[httpx2.AsyncClient]:
+    async with httpx2.AsyncClient() as client:
         yield client
 
 
-def _make_client(http_client: httpx.AsyncClient) -> LtdProductsClient:
+def _make_client(http_client: httpx2.AsyncClient) -> LtdProductsClient:
     return LtdProductsClient(
         http_client=http_client,
         base_url=LTD_BASE,
@@ -56,7 +57,7 @@ def _json_response(payload: object) -> httpx.Response:
 
 @pytest.mark.asyncio
 async def test_listing_yields_slugs_in_order_without_duplicates(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """The happy path: slugs parsed out of the URLs, LTD order kept."""
     mock_discovery.get(PRODUCTS_URL).mock(
@@ -78,7 +79,7 @@ async def test_listing_yields_slugs_in_order_without_duplicates(
 
 @pytest.mark.asyncio
 async def test_non_json_body_raises_ltd_products_error(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """An HTML maintenance page served as 200 is a typed LTD failure.
 
@@ -108,12 +109,12 @@ async def test_non_json_body_raises_ltd_products_error(
 
 @pytest.mark.asyncio
 async def test_json_array_payload_raises_ltd_products_error(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """A JSON array where the listing object belongs is a typed failure.
 
     The second half of #675: ``payload.get("products", [])`` raised
-    ``AttributeError`` on a list, which is neither an ``httpx`` error
+    ``AttributeError`` on a list, which is neither an ``httpx2`` error
     nor an ``LtdClientError``.
     """
     mock_discovery.get(PRODUCTS_URL).mock(
@@ -128,7 +129,7 @@ async def test_json_array_payload_raises_ltd_products_error(
 
 @pytest.mark.asyncio
 async def test_non_list_products_field_raises_ltd_products_error(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """``products`` has to be a list before it can be iterated."""
     mock_discovery.get(PRODUCTS_URL).mock(
@@ -143,7 +144,7 @@ async def test_non_list_products_field_raises_ltd_products_error(
 
 @pytest.mark.asyncio
 async def test_unusable_products_entry_raises_ltd_products_error(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """An entry that is not a product URL fails loudly, not silently.
 
@@ -165,7 +166,7 @@ async def test_unusable_products_entry_raises_ltd_products_error(
 
 @pytest.mark.asyncio
 async def test_error_status_raises_ltd_products_error_with_the_status(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """A 5xx carries LTD's status so the preview can name it in its 502."""
     mock_discovery.get(PRODUCTS_URL).mock(
@@ -181,18 +182,18 @@ async def test_error_status_raises_ltd_products_error_with_the_status(
 
 @pytest.mark.asyncio
 async def test_transport_failure_raises_ltd_products_error_without_status(
-    http_client: httpx.AsyncClient, mock_discovery: respx.Router
+    http_client: httpx2.AsyncClient, mock_discovery: respx.Router
 ) -> None:
     """A connect failure produced no response, so there is no status."""
     mock_discovery.get(PRODUCTS_URL).mock(
-        side_effect=httpx.ConnectError("connection refused")
+        side_effect=httpx2.ConnectError("connection refused")
     )
 
     with pytest.raises(LtdProductsError) as excinfo:
         await _make_client(http_client).list_product_slugs()
 
     assert excinfo.value.status_code is None
-    assert isinstance(excinfo.value.__cause__, httpx.ConnectError)
+    assert isinstance(excinfo.value.__cause__, httpx2.ConnectError)
 
 
 def test_ltd_products_error_is_an_alerting_ltd_client_error() -> None:

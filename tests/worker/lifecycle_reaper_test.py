@@ -18,7 +18,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.arq import MockArqQueue
@@ -155,7 +155,7 @@ async def _seed_orphan_child(
     return row.id
 
 
-def _make_ctx(http_client: httpx.AsyncClient) -> dict[str, Any]:
+def _make_ctx(http_client: httpx2.AsyncClient) -> dict[str, Any]:
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     # ``lifecycle_reaper`` runs on the maintenance pool, so its abandoned
     # sweeps look jobs up on that queue as well as the default one.
@@ -181,7 +181,7 @@ async def test_reaper_fails_stuck_in_progress_and_finalises_run(
             started_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await lifecycle_reaper(ctx)
@@ -226,7 +226,7 @@ async def test_reaper_skips_recent_in_progress_rows(
             started_minutes_ago=0,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await lifecycle_reaper(ctx)
@@ -273,7 +273,7 @@ async def test_reaper_sweeps_orphan_queued_rows(
             created_minutes_ago=10,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await lifecycle_reaper(ctx)
@@ -334,7 +334,7 @@ async def test_reaper_finalises_each_distinct_parent_run(
             started_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await lifecycle_reaper(ctx)
@@ -399,7 +399,7 @@ async def test_reaper_no_op_when_nothing_stuck(
             started_minutes_ago=0,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await lifecycle_reaper(ctx)
@@ -446,7 +446,7 @@ async def test_reaper_threshold_is_configurable(
             started_minutes_ago=5,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await lifecycle_reaper(ctx)
@@ -560,7 +560,7 @@ async def test_reaper_fails_stuck_git_ref_audit_and_finalises_run(
             started_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await lifecycle_reaper(ctx)
@@ -604,7 +604,7 @@ async def test_reaper_sweeps_orphan_git_ref_audit_queued_rows(
             created_minutes_ago=10,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await lifecycle_reaper(ctx)
@@ -668,7 +668,7 @@ async def test_reaper_sweeps_both_subsystems_in_one_tick(
             started_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await lifecycle_reaper(ctx)
@@ -762,7 +762,7 @@ async def test_reaper_fails_abandoned_lifecycle_eval_row(
         ).create_unless_active(kind=JobKind.lifecycle_eval, org_id=org_id)
         assert blocked is None
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await lifecycle_reaper(ctx)
@@ -819,7 +819,7 @@ async def test_reaper_fails_abandoned_git_ref_audit_row(
         ).create_unless_active(kind=JobKind.git_ref_audit, org_id=org_id)
         assert blocked is None
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await lifecycle_reaper(ctx)
@@ -860,7 +860,7 @@ async def test_reaper_spares_rows_arq_still_knows(
     multi-queue fallback: without it the live job on the maintenance
     queue would read as missing and be reaped.
     """
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     live = await ctx["arq_queue"].enqueue(
         "lifecycle_eval", _queue_name=MAINTENANCE_QUEUE_NAME
@@ -938,7 +938,7 @@ async def test_reaper_backend_unreachable_skips_only_abandoned_sweeps(
             created_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
 
     async def _explode(*args: Any, **kwargs: Any) -> None:
@@ -1017,7 +1017,7 @@ async def test_reaper_backend_stall_keeps_silent_and_orphan_reaps(
             created_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     reached_backend = asyncio.Event()
 
@@ -1080,7 +1080,7 @@ async def test_reaper_logs_backend_job_id_and_matched_sweep(
             created_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:

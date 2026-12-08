@@ -14,10 +14,11 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
 import httpx
+import httpx2
 import pytest
 import respx
 import structlog
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from safir.dependencies.db_session import db_session_dependency
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -209,7 +210,7 @@ async def _preview(
     *,
     body: dict[str, Any] | None = None,
     username: str = _ADMIN,
-) -> httpx.Response:
+) -> httpx2.Response:
     kwargs: dict[str, Any] = {"headers": {"X-Auth-Request-User": username}}
     if body is not None:
         kwargs["json"] = body
@@ -514,7 +515,7 @@ async def test_ltd_is_fetched_with_no_transaction_open(
 ) -> None:
     """The LTD fetch never runs inside a database transaction.
 
-    LTD is a third party on the far side of an httpx timeout. Reading
+    LTD is a third party on the far side of an HTTPX2 timeout. Reading
     the org row and then awaiting that fetch inside one transaction
     pinned a pooled Postgres connection ``idle in transaction`` for the
     whole timeout — and previews are exactly what an operator retries
@@ -626,7 +627,7 @@ async def test_ltd_transport_failure_surfaces_as_502(
     await _setup(client)
     await _put_config(client, project_slugs="*")
     mock_discovery.get(f"{_LTD_BASE}/products/").mock(
-        side_effect=httpx.ConnectError("connection refused")
+        side_effect=httpx2.ConnectError("connection refused")
     )
 
     response = await _preview(client)

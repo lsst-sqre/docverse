@@ -6,6 +6,7 @@ from typing import Literal
 
 import gidgethub
 import httpx
+import httpx2
 import jwt as pyjwt
 import pytest
 import structlog
@@ -37,7 +38,7 @@ async def test_get_installation_id_uses_app_jwt(
     """``get_installation_id`` returns the mocked installation ID."""
     mock_github.seed_installation("acme", "templates", installation_id=42)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,
@@ -68,7 +69,7 @@ async def test_get_installation_id_raises_not_installed_on_404(
         "https://api.github.com/repos/acme/templates/installation"
     ).mock(return_value=httpx.Response(404, json={"message": "Not Found"}))
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,
@@ -101,7 +102,7 @@ async def test_get_installation_id_reraises_non_404_bad_request(
         "https://api.github.com/repos/acme/templates/installation"
     ).mock(return_value=httpx.Response(403, json={"message": "Forbidden"}))
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,
@@ -122,7 +123,7 @@ async def test_exchange_installation_token(mock_github: GitHubMock) -> None:
         "acme", "templates", installation_id=42, token="ghs_test_abc"
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,
@@ -146,13 +147,13 @@ async def test_get_installation_auth_returns_token_record(
     Pins that the wrapper resolves the installation ID then exchanges
     it for a token, returning an :class:`InstallationAuth` with the
     seeded token and the default GitHub API base URL — without minting
-    any per-call ``httpx.AsyncClient``.
+    any per-call ``httpx2.AsyncClient``.
     """
     mock_github.seed_installation(
         "acme", "templates", installation_id=42, token="ghs_installtok"
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,
@@ -189,7 +190,7 @@ async def test_resolve_repository_metadata_returns_all_three_ids(
     )
     mock_github.seed_repo("acme", "templates", repo_id=12345, owner_id=111)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,
@@ -230,7 +231,7 @@ async def test_resolve_repository_metadata_returns_default_branch(
         default_branch="master",
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,
@@ -258,7 +259,7 @@ async def test_validate_succeeds_on_2xx_app_response(
     """
     mock_github.seed_app()
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,
@@ -283,7 +284,7 @@ async def test_validate_raises_on_malformed_private_key() -> None:
     mocking ``get_app_jwt`` to raise) catches the case where a future
     safir update changes the exception type.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=12345,
             key="not-a-real-pem",
@@ -307,7 +308,7 @@ async def test_validate_raises_on_unauthorized_app_response(
         body={"message": "Bad credentials"},
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,
@@ -338,7 +339,7 @@ async def test_factory_create_github_app_client_all_set(
         "acme", "templates", installation_id=42, token="ghs_factory_test"
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = Factory(
             session=db_session,
             logger=_logger(),
@@ -374,7 +375,7 @@ async def test_factory_create_github_app_client_one_missing_raises(
     webhook_secret: SecretStr | None,
 ) -> None:
     """Any single missing secret disables the feature."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = Factory(
             session=db_session,
             logger=_logger(),
@@ -393,7 +394,7 @@ async def test_factory_create_github_app_client_all_missing_raises(
     db_session: AsyncSession,
 ) -> None:
     """Default (no GitHub config) raises ``GitHubAppNotConfiguredError``."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = Factory(
             session=db_session,
             logger=_logger(),
@@ -550,7 +551,7 @@ async def test_factory_raises_with_specific_missing_secret(
     value to the exception — generic "something is missing" would lose
     the routing signal the Sentry tag is for.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = Factory(
             session=db_session,
             logger=_logger(),
@@ -579,7 +580,7 @@ async def test_factory_validation_failed_raises_private_key(
     while the explicit message preserves the "failed startup
     validation" log wording for ops grepping the pod logs.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         factory = Factory(
             session=db_session,
             logger=_logger(),

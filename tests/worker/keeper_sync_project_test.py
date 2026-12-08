@@ -22,6 +22,7 @@ from types import TracebackType
 from typing import Any, Self
 
 import httpx
+import httpx2
 import pytest
 import respx
 import sentry_sdk
@@ -347,7 +348,7 @@ async def test_keeper_sync_project_runs_service_and_enqueues_publish(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -519,7 +520,7 @@ async def _sync_new_project(
 
         monkeypatch.setattr(mock_arq, "enqueue", _enqueue)
 
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     with capture_logs() as logs:
         result = await keeper_sync_project(
             ctx,
@@ -699,7 +700,7 @@ async def test_keeper_sync_project_publishes_adopted_edition_under_native_slug(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -791,7 +792,7 @@ async def test_keeper_sync_project_short_circuit_skips_publish_enqueue(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -881,7 +882,7 @@ async def test_keeper_sync_project_summary_log_counts_restamped_editions(
         source_objects={"pipelines/builds/42/index.html": b"<html>v1</html>"},
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -960,7 +961,7 @@ async def test_keeper_sync_project_self_heals_unpublished_short_circuit(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1062,7 +1063,7 @@ async def test_keeper_sync_project_failure_marks_queue_job_and_finalises_run(
         monkeypatch, object_store=object_store, source_objects={}
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1135,7 +1136,7 @@ async def test_keeper_sync_project_skips_reaped_queue_job(
         monkeypatch, object_store=object_store, source_objects={}
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1208,7 +1209,7 @@ async def test_keeper_sync_project_publishes_run_completed(
         monkeypatch, object_store=object_store, source_objects={}
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
@@ -1281,7 +1282,7 @@ async def _prepare_copy_metrics_sync(
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
     payload = {
         "org_id": org_id,
@@ -1401,7 +1402,7 @@ async def test_keeper_sync_project_reports_a_rerun_copy_once(
         mock_discovery,
         monkeypatch,
         object_store=ScriptedUploadStore(
-            {"index.html": [httpx.ConnectTimeout("")]}
+            {"index.html": [httpx2.ConnectTimeout("")]}
         ),
     )
 
@@ -1436,8 +1437,8 @@ async def test_keeper_sync_project_reports_a_copy_that_failed_twice(
         object_store=ScriptedUploadStore(
             {
                 "index.html": [
-                    httpx.ConnectTimeout("first"),
-                    httpx.ConnectTimeout("second"),
+                    httpx2.ConnectTimeout("first"),
+                    httpx2.ConnectTimeout("second"),
                 ]
             }
         ),
@@ -1505,7 +1506,7 @@ async def test_keeper_sync_project_failure_captures_to_sentry(
 
     monkeypatch.setattr(sentry_sdk, "init", _init_with_test_transport)
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1600,7 +1601,7 @@ async def test_keeper_sync_project_objectstore_failure_leaves_no_open_txn(
     )
     monkeypatch.setattr(Factory, "create_ltd_s3_source", _create_ltd_s3_source)
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1665,7 +1666,7 @@ async def test_keeper_sync_project_missing_publishing_store_label(
         monkeypatch, object_store=object_store, source_objects={}
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1774,7 +1775,7 @@ async def test_keeper_sync_project_publishes_each_edition_per_iteration(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -1937,7 +1938,7 @@ async def test_keeper_sync_project_first_import_after_preemptive_veto(
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
 
     result, logs = await _run_two_edition_sync(
@@ -2004,7 +2005,7 @@ async def test_keeper_sync_project_restores_a_cleared_lifecycle_delete(
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
     first, _ = await _run_two_edition_sync(
         ctx,
@@ -2124,7 +2125,7 @@ async def test_keeper_sync_project_republishes_a_revived_edition(
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
     first, _ = await _run_two_edition_sync(
         ctx,
@@ -2216,7 +2217,7 @@ async def test_keeper_sync_project_does_not_republish_a_purged_build(
     )
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     first, _ = await _run_two_edition_sync(
         ctx,
         db_session,
@@ -2401,7 +2402,7 @@ async def test_keeper_sync_project_publishes_backfilled_aggregates(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -2493,7 +2494,7 @@ async def test_keeper_sync_project_locks_every_edition_pointer_write(
     )
     events = install_recording_lock_service(monkeypatch)
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -2591,7 +2592,7 @@ async def test_keeper_sync_project_dedups_dashboard_build_cascade(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -2737,7 +2738,7 @@ async def test_keeper_sync_project_partial_failure_publishes_succeeded_only(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -2876,7 +2877,7 @@ async def test_keeper_sync_project_permanent_denial_completes_with_errors(
         denied_prefixes=frozenset({"pipelines/builds/42/"}),
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -2951,7 +2952,7 @@ async def test_keeper_sync_project_self_heals_all_short_circuited_editions(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -3110,7 +3111,7 @@ async def test_keeper_sync_project_self_heals_unpublished_aggregate(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -3215,7 +3216,7 @@ async def test_keeper_sync_project_self_heal_skips_published_aggregates(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -3320,7 +3321,7 @@ async def test_keeper_sync_project_skips_aggregate_self_heal_when_idle(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -3388,7 +3389,7 @@ async def test_keeper_sync_project_scans_aggregates_after_a_build_moved(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -3516,7 +3517,7 @@ async def test_keeper_sync_project_batches_aggregate_history_lookups(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -3682,7 +3683,7 @@ async def test_keeper_sync_project_self_heals_repointed_edition(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -3856,7 +3857,7 @@ async def test_keeper_sync_project_self_heal_skips_settled_editions(
         source_objects=source_objects,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -3973,7 +3974,7 @@ async def _prepare_restamp_sync(
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
     return _RestampSync(
         ctx=ctx,
@@ -4813,7 +4814,7 @@ async def test_keeper_sync_project_cancel_fails_row_and_finalises_run(
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
 
     task = asyncio.create_task(
@@ -4907,7 +4908,7 @@ async def test_keeper_sync_project_cancelled_tier_cron_job_touches_no_run(
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
 
     task = asyncio.create_task(
@@ -5133,7 +5134,7 @@ async def _prepare_slice_chain(
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), arq_queue=mock_arq, events=events
+        http_client=httpx2.AsyncClient(), arq_queue=mock_arq, events=events
     )
     first_payload: dict[str, Any] = {
         "org_id": org_id,
@@ -5395,7 +5396,7 @@ async def test_keeper_sync_project_run_converges_over_a_chain_of_slices(
 @pytest.mark.asyncio
 async def test_keeper_sync_project_chain_keeps_the_project_slot_taken(
     app: None,
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
     db_session: AsyncSession,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,

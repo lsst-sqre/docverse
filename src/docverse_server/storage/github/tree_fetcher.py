@@ -6,7 +6,7 @@ import asyncio
 from dataclasses import dataclass
 from typing import Any, cast
 
-import httpx
+import httpx2
 import structlog
 
 from .app_client import InstallationAuth
@@ -83,7 +83,7 @@ def _normalize_root(root_path: str) -> str:
 class GitHubTreeFetcher:
     """Fetch a subtree of a repo using the GitHub REST API.
 
-    Uses the shared :class:`httpx.AsyncClient` from the application
+    Uses the shared :class:`httpx2.AsyncClient` from the application
     lifespan and attaches an ``Authorization: Bearer {token}`` header
     per request from a caller-supplied :class:`InstallationAuth`. The
     client's default headers and ``base_url`` are deliberately not
@@ -96,7 +96,7 @@ class GitHubTreeFetcher:
     def __init__(
         self,
         *,
-        http_client: httpx.AsyncClient,
+        http_client: httpx2.AsyncClient,
         auth: InstallationAuth,
         logger: structlog.stdlib.BoundLogger,
     ) -> None:

@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from types import TracebackType
 from typing import Any, Literal, Self, override
 
-import httpx
+import httpx2
 import structlog
 from safir.slack.sentry import SentryEventInfo
 
@@ -65,18 +65,18 @@ failing — and chunking at exactly the limit keeps the number of
 round-trips (and of shared API rate-limit slots consumed) minimal.
 """
 
-CLOUDFLARE_KV_HTTP_TIMEOUT = httpx.Timeout(
+CLOUDFLARE_KV_HTTP_TIMEOUT = httpx2.Timeout(
     connect=10.0, read=30.0, write=30.0, pool=30.0
 )
 """Timeouts of every request this publisher sends to Cloudflare KV.
 
 The publisher issues its pointer write, delete and ``bulk/get``
-read-back over whichever ``httpx.AsyncClient`` it is handed — the
+read-back over whichever ``httpx2.AsyncClient`` it is handed — the
 worker's shared client, or safir's in the API process — and that
 client's default is a flat 5 s. The default is right for the discovery,
 GitHub and CDN purge calls the client also carries, so rather than
 widen it for everyone each KV request carries this timeout itself
-(httpx folds a per-request ``timeout=`` into the request's extensions,
+(HTTPX2 folds a per-request ``timeout=`` into the request's extensions,
 overriding the client's), and the publisher behaves the same in both
 processes.
 
@@ -114,7 +114,7 @@ grows by about four minutes, inside
 A constant rather than configuration, like the copy and LTD clients'
 timeouts: it bounds transport behaviour an operator has no reason to
 tune. The retry budget on top of it is unchanged, and every expiry
-raises a subclass of ``httpx.TimeoutException``, which
+raises a subclass of ``httpx2.TimeoutException``, which
 :func:`~docverse_server.storage._http_retry.retry_request` treats as a
 retryable transport error.
 """
@@ -290,7 +290,7 @@ class CloudflareKvEditionPublisher:
     api_token
         Cloudflare API token authorized to write the namespace.
     http_client
-        Shared ``httpx.AsyncClient`` used to issue requests. The
+        Shared ``httpx2.AsyncClient`` used to issue requests. The
         publisher overrides its timeout on every request it sends with
         :data:`CLOUDFLARE_KV_HTTP_TIMEOUT`, so the client's own default
         (5 s on the worker's shared client and on safir's) never binds a
@@ -312,7 +312,7 @@ class CloudflareKvEditionPublisher:
         account_id: str,
         namespace_id: str,
         api_token: str,
-        http_client: httpx.AsyncClient,
+        http_client: httpx2.AsyncClient,
         logger: structlog.stdlib.BoundLogger,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         base_backoff_seconds: float = DEFAULT_BASE_BACKOFF_SECONDS,
@@ -381,14 +381,14 @@ class CloudflareKvEditionPublisher:
 
         Raises
         ------
-        httpx.HTTPStatusError
+        httpx2.HTTPStatusError
             If Cloudflare answers with a non-retryable non-2xx status —
             including a 3xx redirect, which this client does not follow,
             so the pointer was not written — or keeps answering with a
             retryable one until the attempt budget is exhausted. The
             failure is logged at ``ERROR`` with the status code and
             response body first.
-        httpx.TransportError
+        httpx2.TransportError
             If the transport keeps failing until the attempt budget is
             exhausted, or fails in a way a retry cannot fix.
         """
@@ -399,7 +399,7 @@ class CloudflareKvEditionPublisher:
             project_slug=project_slug, edition_slug=edition_slug
         )
 
-        async def send() -> httpx.Response:
+        async def send() -> httpx2.Response:
             # The Cloudflare Worker resolver reads the object-store
             # prefix from the ``r2_prefix`` KV field and the edge cache
             # policy from ``cache_profile``; see
@@ -453,7 +453,7 @@ class CloudflareKvEditionPublisher:
 
         Raises
         ------
-        httpx.HTTPStatusError
+        httpx2.HTTPStatusError
             If Cloudflare answers with any other non-2xx status,
             including a 3xx redirect (this client does not follow
             redirects, so the pointer is still in place). The failure is
@@ -531,12 +531,12 @@ class CloudflareKvEditionPublisher:
             If a chunk's 2xx body is not a JSON object, carries no
             ``result`` object, or carries no ``result.values`` object.
             Such a body is a failed read, not an edge with no pointers.
-        httpx.HTTPStatusError
+        httpx2.HTTPStatusError
             If Cloudflare answers a chunk with a non-2xx status that a
             retry cannot fix, or keeps answering with a retryable one
             until the attempt budget is exhausted. The failure is logged
             at ``ERROR`` with the status code and response body first.
-        httpx.TransportError
+        httpx2.TransportError
             If the transport keeps failing until the attempt budget is
             exhausted, or fails in a way a retry cannot fix.
         """
@@ -560,7 +560,7 @@ class CloudflareKvEditionPublisher:
         url = f"{self._namespace_url}/bulk/get"
         logger = self._logger.bind(key_count=len(chunk))
 
-        async def send() -> httpx.Response:
+        async def send() -> httpx2.Response:
             return await self._http_client.post(
                 url,
                 json={"keys": list(chunk), "type": "json"},
@@ -607,7 +607,7 @@ class CloudflareKvEditionPublisher:
         self,
         chunk: Sequence[str],
         missing_field: MalformedKvReadField,
-        response: httpx.Response,
+        response: httpx2.Response,
     ) -> CloudflareKvReadError:
         """Log a malformed ``bulk/get`` answer and build its exception.
 

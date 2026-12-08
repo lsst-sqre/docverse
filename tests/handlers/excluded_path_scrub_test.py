@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 import structlog
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from safir.arq import MockArqQueue
 from safir.dependencies.arq import arq_dependency
 from safir.dependencies.db_session import db_session_dependency

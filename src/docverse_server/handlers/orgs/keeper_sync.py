@@ -171,7 +171,7 @@ async def post_org_keeper_sync_scope_preview(
 
     Two short transactions, not one, with the LTD fetch in the gap:
     holding a transaction open across a third-party call that can hang
-    for an httpx timeout pins a pooled Postgres connection ``idle in
+    for an HTTPX2 timeout pins a pooled Postgres connection ``idle in
     transaction`` — and a slow LTD is exactly when operators retry the
     preview.
     """

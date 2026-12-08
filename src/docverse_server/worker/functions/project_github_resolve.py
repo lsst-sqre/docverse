@@ -30,7 +30,7 @@ import time
 from typing import Any
 
 import gidgethub
-import httpx
+import httpx2
 import jwt.exceptions
 import sentry_sdk
 import structlog
@@ -103,7 +103,7 @@ RETRY_MAX_DEFER_SECONDS = 600.0
 _LIVE_REF_FETCH_ERRORS: tuple[type[Exception], ...] = (
     RepositoryNotAccessibleError,
     RepositoryRefFetchError,
-    httpx.HTTPError,
+    httpx2.HTTPError,
     gidgethub.GitHubException,
     jwt.exceptions.InvalidKeyError,
 )
@@ -149,10 +149,10 @@ def _is_transient(exc: Exception) -> bool:
         return True
     if isinstance(exc, gidgethub.HTTPException):
         return exc.status_code in RETRYABLE_STATUS_CODES
-    if isinstance(exc, httpx.HTTPStatusError):
+    if isinstance(exc, httpx2.HTTPStatusError):
         # ``resolve_repository_metadata`` calls ``raise_for_status()``
-        # on the plain-httpx ``GET /repos/{owner}/{repo}`` leg, so its
-        # failures arrive as httpx rather than gidgethub errors.
+        # on the plain-HTTPX2 ``GET /repos/{owner}/{repo}`` leg, so its
+        # failures arrive as HTTPX2 rather than gidgethub errors.
         return exc.response.status_code in RETRYABLE_STATUS_CODES
     return isinstance(exc, RETRYABLE_TRANSPORT_ERRORS)
 
@@ -279,7 +279,7 @@ async def project_github_resolve(
             )
             return "not_installed"
         except (
-            httpx.HTTPError,
+            httpx2.HTTPError,
             gidgethub.GitHubException,
             jwt.exceptions.InvalidKeyError,
         ) as exc:

@@ -43,7 +43,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-import httpx
+import httpx2
 import structlog
 
 from .app_client import GITHUB_API_BASE_URL, InstallationAuth
@@ -142,7 +142,7 @@ class EmptyRepositoryError(Exception):
 class RepositoryRefFetchError(Exception):
     """A GitHub ref fetch failed with a non-404 error.
 
-    Covers transport errors (:class:`httpx.HTTPError`), rate-limit
+    Covers transport errors (:class:`httpx2.HTTPError`), rate-limit
     responses (403 / 429), 5xx, and any other unexpected status that
     the fetcher cannot translate into a refset. An empty repository's
     409 on a ref endpoint is :class:`EmptyRepositoryError` instead.
@@ -187,7 +187,7 @@ class GitHubRefSetFetcher:
     the same auth and error contract.
 
     Mirrors :class:`GitHubTreeFetcher`'s contract on the shared
-    ``httpx.AsyncClient`` from the application lifespan: the
+    ``httpx2.AsyncClient`` from the application lifespan: the
     ``Authorization`` header is attached per request when ``auth`` is
     supplied, and the client's defaults stay untouched. With
     ``auth=None`` the fetcher hits the public ``api.github.com``,
@@ -197,7 +197,7 @@ class GitHubRefSetFetcher:
     "skip this project" path uniformly.
     """
 
-    def __init__(self, *, http_client: httpx.AsyncClient) -> None:
+    def __init__(self, *, http_client: httpx2.AsyncClient) -> None:
         self._http_client = http_client
 
     async def fetch(
@@ -343,7 +343,7 @@ class GitHubRefSetFetcher:
         Pagination state lives entirely in the response's
         ``Link: rel="next"`` header. After the first call the next
         URL already encodes ``per_page`` plus the GitHub cursor, so
-        ``params`` must drop to ``None`` to avoid httpx re-appending
+        ``params`` must drop to ``None`` to avoid HTTPX2 re-appending
         ``per_page=100`` and breaking the cursor.
         """
         base_url = auth.base_url if auth is not None else GITHUB_API_BASE_URL
@@ -405,7 +405,7 @@ class GitHubRefSetFetcher:
         auth: InstallationAuth | None,
         logger: structlog.stdlib.BoundLogger,
         empty_on_conflict: bool = False,
-    ) -> tuple[httpx.Response, Any]:
+    ) -> tuple[httpx2.Response, Any]:
         """Issue one GitHub ``GET`` and translate its failures.
 
         Shared by the ref-set pages and the repository read so both
@@ -428,7 +428,7 @@ class GitHubRefSetFetcher:
             response = await self._http_client.get(
                 url, headers=self._headers(auth), params=params
             )
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
             logger.warning(
                 f"GitHub {subject} fetch network error",
                 owner=owner,
@@ -445,11 +445,11 @@ class GitHubRefSetFetcher:
                 ),
             ) from exc
 
-        if response.status_code == httpx.codes.NOT_FOUND:
+        if response.status_code == httpx2.codes.NOT_FOUND:
             raise RepositoryNotAccessibleError(owner=owner, repo=repo)
-        if empty_on_conflict and response.status_code == httpx.codes.CONFLICT:
+        if empty_on_conflict and response.status_code == httpx2.codes.CONFLICT:
             raise EmptyRepositoryError(owner=owner, repo=repo)
-        if response.status_code != httpx.codes.OK:
+        if response.status_code != httpx2.codes.OK:
             logger.warning(
                 f"GitHub {subject} fetch returned non-2xx",
                 owner=owner,

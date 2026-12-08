@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import httpx
+import httpx2
 import pytest
 import structlog
 from safir.github import GitHubAppClientFactory
@@ -41,7 +42,7 @@ async def test_tree_fetcher_scoped_to_root_path(
     )
     auth = mock_github.installation_auth("acme", "templates")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubTreeFetcher(
             http_client=http_client, auth=auth, logger=_logger()
         )
@@ -77,7 +78,7 @@ async def test_tree_fetcher_captures_repo_and_owner_ids(
     )
     auth = mock_github.installation_auth("acme", "templates")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubTreeFetcher(
             http_client=http_client, auth=auth, logger=_logger()
         )
@@ -105,7 +106,7 @@ async def test_tree_fetcher_captures_etag_and_commit_sha(
     )
     auth = mock_github.installation_auth("acme", "templates")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubTreeFetcher(
             http_client=http_client, auth=auth, logger=_logger()
         )
@@ -132,7 +133,7 @@ async def test_tree_fetcher_blob_bytes_are_verbatim(
     )
     auth = mock_github.installation_auth("acme", "templates")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubTreeFetcher(
             http_client=http_client, auth=auth, logger=_logger()
         )
@@ -158,7 +159,7 @@ async def test_tree_fetcher_empty_when_root_path_missing(
     )
     auth = mock_github.installation_auth("acme", "templates")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubTreeFetcher(
             http_client=http_client, auth=auth, logger=_logger()
         )
@@ -195,7 +196,7 @@ async def test_tree_fetcher_ignores_non_blob_entries(
     )
     auth = mock_github.installation_auth("acme", "templates")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubTreeFetcher(
             http_client=http_client, auth=auth, logger=_logger()
         )
@@ -225,7 +226,7 @@ async def test_tree_fetcher_attaches_authorization_header(
     )
     auth = InstallationAuth(token="ghs_attach_test", installation_id=99)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         # The shared client must not be configured with a base_url or an
         # Authorization header — those would defeat the per-request
         # attachment the fetcher under test is supposed to perform.
@@ -255,7 +256,7 @@ async def test_tree_fetcher_raises_on_non_2xx_ref_resolution(
     mock_github: GitHubMock,
     status: int,
 ) -> None:
-    """Non-2xx responses on ref resolution raise ``httpx.HTTPStatusError``.
+    """Non-2xx responses on ref resolution raise ``httpx2.HTTPStatusError``.
 
     Seeds the failing status on ``commits/{ref}`` (the first call in
     :meth:`GitHubTreeFetcher.fetch`) — sufficient to pin the
@@ -269,11 +270,11 @@ async def test_tree_fetcher_raises_on_non_2xx_ref_resolution(
     ).mock(return_value=httpx.Response(status))
     auth = InstallationAuth(token="ghs_test", installation_id=99)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubTreeFetcher(
             http_client=http_client, auth=auth, logger=_logger()
         )
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(httpx2.HTTPStatusError):
             await fetcher.fetch(
                 owner="acme", repo="templates", ref="main", root_path="/"
             )
@@ -305,7 +306,7 @@ async def test_tree_fetcher_runs_blob_fetches_concurrently(
     in_flight = 0
     peak = 0
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubTreeFetcher(
             http_client=http_client, auth=auth, logger=_logger()
         )
@@ -352,7 +353,7 @@ async def test_tree_fetcher_preserves_tree_entry_order(
     )
     auth = mock_github.installation_auth("acme", "templates")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubTreeFetcher(
             http_client=http_client, auth=auth, logger=_logger()
         )
@@ -397,7 +398,7 @@ async def test_mock_github_composes_with_app_client_end_to_end(
         files={"template.toml": b"[dashboard]\n"},
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         safir_factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key=mock_github.private_key_pem,

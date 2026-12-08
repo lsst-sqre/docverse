@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from types import TracebackType
 from typing import Any, Self
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.arq import MockArqQueue
@@ -525,7 +525,7 @@ async def test_publish_edition_success_lifecycle(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-1",
     )
     payload = _make_payload(
@@ -640,7 +640,7 @@ async def test_publish_edition_marks_the_most_recent_history_row(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-rollback",
     )
     payload = _make_payload(
@@ -698,7 +698,7 @@ async def test_publish_edition_publishes_edition_published(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-metrics",
         events=events,
     )
@@ -765,7 +765,7 @@ async def _publish_capturing_edition_published(
         _mock_create_edition_publisher(MockEditionPublisher()),
     )
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id=f"test-publish-arq-{org_slug}",
         events=events,
     )
@@ -878,7 +878,7 @@ async def test_publish_edition_rollback_trigger(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-rollback",
         events=events,
     )
@@ -955,7 +955,7 @@ async def test_publish_edition_finalises_keeper_sync_run_succeeded(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-run",
         events=events,
     )
@@ -1025,7 +1025,7 @@ async def test_publish_edition_failure_lifecycle(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-fail",
     )
     payload = _make_payload(
@@ -1107,7 +1107,7 @@ async def test_publish_edition_no_cdn_shortcut(
         )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-nocdn",
     )
     payload = _make_payload(
@@ -1180,7 +1180,7 @@ async def test_publish_edition_success_enqueues_dashboard_build(
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         arq_queue=mock_arq,
         job_id="test-publish-arq-dash",
     )
@@ -1249,7 +1249,7 @@ async def test_publish_edition_failure_does_not_enqueue_dashboard(
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         arq_queue=mock_arq,
         job_id="test-publish-arq-dash-fail",
     )
@@ -1346,7 +1346,7 @@ async def test_publish_edition_acquires_edition_update_lock(
     events = install_recording_lock_service(monkeypatch)
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-lock",
     )
     payload = _make_payload(
@@ -1418,7 +1418,7 @@ async def _run_publish_with_purge_probe(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id=backend_job_id,
         cdn_purge_enabled=True,
     )
@@ -1612,7 +1612,7 @@ async def test_publish_edition_survives_cancellation_during_purge(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-purge-cancel",
         cdn_purge_enabled=True,
     )
@@ -1695,7 +1695,7 @@ async def test_publish_edition_skips_purge_by_default(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-purge-off",
     )
     payload = _make_payload(
@@ -1788,7 +1788,7 @@ async def test_publish_edition_reaped_row_with_deleted_edition_skips(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-reaped",
     )
     payload = _make_payload(
@@ -1877,7 +1877,7 @@ async def test_publish_edition_deleted_build_skips(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-deleted-build",
     )
     payload = _make_payload(
@@ -1989,7 +1989,7 @@ async def test_publish_edition_deleted_target_skips(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id=f"test-publish-arq-gone-{gone}",
     )
     payload = _make_payload(
@@ -2085,7 +2085,7 @@ async def test_publish_edition_purged_build_skips(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-purged-build",
     )
     payload = _make_payload(
@@ -2188,7 +2188,7 @@ async def test_publish_edition_skips_superseded_history_row(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-superseded",
     )
     payload = _make_payload(
@@ -2280,7 +2280,7 @@ async def test_publish_edition_skips_published_history_row(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-published-row",
     )
     payload = _make_payload(
@@ -2374,7 +2374,7 @@ async def test_publish_edition_skips_build_the_edition_left(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-repointed-a",
     )
     payload = _make_payload(
@@ -2496,7 +2496,7 @@ async def test_publish_edition_rollback_race_leaves_edge_on_current_build(
     results = []
     for arq_job_id, build, queue_job, row in deliveries:
         ctx = make_worker_ctx(
-            http_client=httpx.AsyncClient(), job_id=arq_job_id
+            http_client=httpx2.AsyncClient(), job_id=arq_job_id
         )
         payload = _make_payload(
             org=org,
@@ -2592,7 +2592,7 @@ async def test_publish_edition_legacy_payload_without_history_id(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-legacy-payload",
     )
     payload = _make_payload(
@@ -2679,7 +2679,7 @@ async def test_publish_edition_legacy_payload_skips_build_the_edition_left(
     )
 
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-legacy-repointed-a",
     )
     payload = _make_payload(
@@ -2816,7 +2816,7 @@ async def test_publish_edition_cancel_fails_row_and_finalises_run(
         _mock_create_edition_publisher(publisher),
     )
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-cancel",
         events=events,
     )
@@ -2931,7 +2931,7 @@ async def test_publish_edition_cancel_during_purge_keeps_completed_run(
         Factory, "create_cdn_cache_purger_for_org", _create_purger
     )
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         job_id="test-publish-arq-purge-run-cancel",
         cdn_purge_enabled=True,
         events=events,

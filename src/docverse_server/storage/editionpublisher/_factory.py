@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import httpx
+import httpx2
 import structlog
 
 from ._cloudflare_kv import CloudflareKvEditionPublisher
@@ -52,7 +52,7 @@ def create_edition_publisher(
     config: dict[str, Any],
     credentials: dict[str, Any],
     logger: structlog.stdlib.BoundLogger,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
 ) -> EditionPublisher:
     """Create an EditionPublisher from service config and credentials.
 
@@ -67,7 +67,7 @@ def create_edition_publisher(
     logger
         Bound logger for contextual logging.
     http_client
-        Shared ``httpx.AsyncClient`` used to issue requests. The
+        Shared ``httpx2.AsyncClient`` used to issue requests. The
         Cloudflare KV publisher overrides its timeout per request with
         `~docverse_server.storage.editionpublisher.CLOUDFLARE_KV_HTTP_TIMEOUT`,
         so the client's own default never binds a KV call.

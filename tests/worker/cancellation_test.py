@@ -19,7 +19,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import timedelta
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from arq.worker import Worker
@@ -166,7 +166,7 @@ async def test_cancel_fails_the_row_and_reraises(
     propagates so arq records the job as failed.
     """
     job = await _seed_started_job(db_session)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     await _cancel_running_job(ctx, queue_job_id=job.id)
     await ctx["http_client"].aclose()
@@ -194,7 +194,7 @@ async def test_cancel_at_the_pool_timeout_reads_as_job_timeout(
     job = await _seed_started_job(
         db_session, started_ago=timedelta(seconds=TIMEOUT_SECONDS + 60)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     await _cancel_running_job(ctx, queue_job_id=job.id)
     await ctx["http_client"].aclose()
@@ -220,7 +220,7 @@ async def test_cancel_just_short_of_the_timeout_reads_as_job_timeout(
     job = await _seed_started_job(
         db_session, started_ago=timedelta(seconds=TIMEOUT_SECONDS - 1)
     )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     await _cancel_running_job(ctx, queue_job_id=job.id)
     await ctx["http_client"].aclose()
@@ -254,7 +254,7 @@ async def test_cancel_captures_to_sentry_only_for_a_timeout(
     out its pool timeout is the signal an operator needs.
     """
     job = await _seed_started_job(db_session, started_ago=started_ago)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     with sentry_init_fixture() as init:
         init(environment="test")
@@ -292,7 +292,7 @@ async def test_cleanup_failure_is_logged_and_the_cancel_still_propagates(
     ``CancelledError`` — not the cleanup's exception — still reaches arq.
     """
     job = await _seed_started_job(db_session)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     async def _unreachable_database() -> AsyncIterator[AsyncSession]:
         msg = "database unreachable"
@@ -335,7 +335,7 @@ async def test_cancel_leaves_a_terminal_row_as_it_stands(
         await QueueJobStore(session=db_session, logger=_logger()).complete(
             job.id
         )
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     with capture_logs() as logs:
         await _cancel_running_job(ctx, queue_job_id=job.id)
@@ -361,7 +361,7 @@ async def test_cancel_merges_the_callers_progress_into_the_row(
         await QueueJobStore(
             session=db_session, logger=_logger()
         ).update_progress(job.id, {"slice_index": 0})
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
     visited = {"count": 0}
 
     def _progress() -> dict[str, Any]:
@@ -470,7 +470,7 @@ async def test_handoff_cancel_fails_rows_never_handed_off(
     reads as a worker shutdown, and it still propagates.
     """
     orphan, stamped = await _seed_handoff_rows(db_session, stamped=True)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     with capture_logs() as logs:
         await _cancel_running_handoff(
@@ -511,7 +511,7 @@ async def test_handoff_cancel_past_the_timeout_reads_as_job_timeout(
     to measure from; the creator's own ``started`` mark is the clock.
     """
     orphan, _other = await _seed_handoff_rows(db_session, stamped=False)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     with sentry_init_fixture() as init:
         init(environment="test")
@@ -549,7 +549,7 @@ async def test_handoff_cleanup_failure_is_logged_and_the_cancel_propagates(
     The orphan is left for the sweep it would have waited on anyway.
     """
     orphan, _other = await _seed_handoff_rows(db_session, stamped=False)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient())
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
     def _broken_ids() -> list[int]:
         msg = "dispatcher state unreadable"
@@ -618,7 +618,7 @@ async def test_handoff_cancel_rolls_up_the_run_of_an_orphan(
             keeper_sync_run_id=run.id,
         )
         run_id = run.id
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), events=events)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), events=events)
 
     await _cancel_running_handoff(
         ctx,

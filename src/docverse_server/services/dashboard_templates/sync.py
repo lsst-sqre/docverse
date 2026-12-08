@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 import gidgethub
-import httpx
+import httpx2
 import jwt.exceptions
 import structlog
 
@@ -96,7 +96,7 @@ class DashboardTemplateSyncer:
         binding_store: DashboardGitHubTemplateBindingStore,
         template_store: DashboardGitHubTemplateStore,
         app_client: GitHubAppClient,
-        http_client: httpx.AsyncClient,
+        http_client: httpx2.AsyncClient,
         logger: structlog.stdlib.BoundLogger,
     ) -> None:
         self._binding_store = binding_store
@@ -131,7 +131,7 @@ class DashboardTemplateSyncer:
                 owner=binding.github_owner, repo=binding.github_repo
             )
         except (
-            httpx.HTTPError,
+            httpx2.HTTPError,
             gidgethub.GitHubException,
             jwt.exceptions.InvalidKeyError,
         ) as exc:
@@ -151,7 +151,7 @@ class DashboardTemplateSyncer:
                 ref=binding.github_ref,
                 root_path=binding.root_path,
             )
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
             return await self._record_failure(
                 binding=binding,
                 logger=logger,

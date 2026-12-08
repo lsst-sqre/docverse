@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-import httpx
+import httpx2
 import structlog
 
 from docverse.models.dashboard_template import normalize_github_ref
@@ -61,7 +61,7 @@ class PushEventProcessor:
         binding_store: DashboardGitHubTemplateBindingStore,
         enqueuer: DashboardSyncEnqueuer,
         app_client: GitHubAppClient,
-        http_client: httpx.AsyncClient,
+        http_client: httpx2.AsyncClient,
         logger: structlog.stdlib.BoundLogger,
     ) -> None:
         self._binding_store = binding_store

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.github import GitHubAppClientFactory
@@ -82,7 +82,7 @@ async def _seed_project(
 def _make_resolver(
     *,
     session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_github: GitHubMock,
 ) -> ProjectGitHubBindingResolver:
     project_store = ProjectStore(session=session, logger=_logger())
@@ -137,7 +137,7 @@ async def test_resolve_mints_token_outside_open_db_transaction(
         "acme", "docs", installation_id=77, token="ghs_no_tx"
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         resolver = _make_resolver(
             session=db_session,
             http_client=http_client,
@@ -192,7 +192,7 @@ async def test_resolve_returns_binding_with_minted_auth_for_installed_project(
         "acme", "docs", installation_id=42, token="ghs_minted_token"
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         resolver = _make_resolver(
             session=db_session,
             http_client=http_client,
@@ -235,7 +235,7 @@ async def test_resolve_returns_binding_without_auth_for_anonymous_project(
         )
         await db_session.commit()
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         resolver = _make_resolver(
             session=db_session,
             http_client=http_client,
@@ -275,7 +275,7 @@ async def test_resolve_returns_none_for_non_github_project(
         )
         await db_session.commit()
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         resolver = _make_resolver(
             session=db_session,
             http_client=http_client,
@@ -300,7 +300,7 @@ async def test_resolve_returns_none_for_missing_project(
     must not raise so a single deleted project does not abort the
     per-org tick.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         resolver = _make_resolver(
             session=db_session,
             http_client=http_client,

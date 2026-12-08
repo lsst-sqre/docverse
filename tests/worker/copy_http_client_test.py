@@ -1,7 +1,7 @@
 """Tests for the keeper-sync worker's dedicated build-copy HTTP client.
 
 Every outbound call from a worker used to share one bare
-``httpx.AsyncClient()``: 5 s connect/read/write/pool timeouts and a
+``httpx2.AsyncClient()``: 5 s connect/read/write/pool timeouts and a
 100-connection pool. At the stock ``keeper_sync_max_jobs`` (10) x
 ``keeper_sync_copy_concurrency`` (8) = 80 in-flight presigned PUTs that
 pool ran near its ceiling, so a pool wait surfaced as a timeout too, and
@@ -23,7 +23,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from aiobotocore.session import get_session
@@ -64,13 +64,13 @@ async def test_copy_client_has_documented_timeout_and_derived_limits() -> None:
 
     One connection per upload the worker-wide cap lets through at once,
     so no presigned PUT waits on the pool, plus headroom. Every one of
-    them stays alive for a minute between uploads: httpcore closes an
+    them stays alive for a minute between uploads: httpcore2 closes an
     idle connection as soon as the pool holds more than
     ``max_keepalive_connections``, and during a burst that churn re-dialed
     R2 per object and pinned a Cloud NAT port per closed connection.
     """
     async with create_copy_http_client(upload_concurrency=5) as client:
-        assert isinstance(client, httpx.AsyncClient)
+        assert isinstance(client, httpx2.AsyncClient)
         assert client.timeout == COPY_HTTP_TIMEOUT
         pool = client._transport._pool  # type: ignore[attr-defined]
         max_connections = pool._max_connections
@@ -78,7 +78,7 @@ async def test_copy_client_has_documented_timeout_and_derived_limits() -> None:
         keepalive_expiry = pool._keepalive_expiry
 
     assert (
-        httpx.Timeout(connect=10.0, read=60.0, write=60.0, pool=30.0)
+        httpx2.Timeout(connect=10.0, read=60.0, write=60.0, pool=30.0)
         == COPY_HTTP_TIMEOUT
     )
     assert COPY_HTTP_CONNECTION_HEADROOM == 10
@@ -96,7 +96,7 @@ async def test_startup_records_a_distinct_copy_client_sized_from_config(
 
     The copy client is sized from ``keeper_sync_upload_concurrency``
     whichever pool starts, because only keeper-sync jobs copy; the
-    shared client keeps httpx's defaults for everything else.
+    shared client keeps HTTPX2's defaults for everything else.
     ``shutdown`` then closes both.
     """
 
@@ -114,11 +114,11 @@ async def test_startup_records_a_distinct_copy_client_sized_from_config(
 
     http_client = ctx["http_client"]
     copy_http_client = ctx["copy_http_client"]
-    assert isinstance(http_client, httpx.AsyncClient)
-    assert isinstance(copy_http_client, httpx.AsyncClient)
+    assert isinstance(http_client, httpx2.AsyncClient)
+    assert isinstance(copy_http_client, httpx2.AsyncClient)
     assert copy_http_client is not http_client
     assert copy_http_client.timeout == COPY_HTTP_TIMEOUT
-    assert http_client.timeout == httpx.Timeout(5.0)
+    assert http_client.timeout == httpx2.Timeout(5.0)
     pool = copy_http_client._transport._pool  # type: ignore[attr-defined]
     assert pool._max_connections == 7 + COPY_HTTP_CONNECTION_HEADROOM
     assert pool._max_keepalive_connections == pool._max_connections
@@ -226,7 +226,7 @@ async def test_keeper_sync_copies_share_one_aiobotocore_session(
     worker's unbounded growth (PRD #753). Wired as ``_startup`` wires
     the worker, three copies and a manifest hash must create only the
     process's one session, which the shared LTD source is opened from
-    too. Uploads land in an ``httpx.MockTransport`` and the source's
+    too. Uploads land in an ``httpx2.MockTransport`` and the source's
     reads are served from memory, so every S3 client is real but no
     request leaves the test.
     """
@@ -237,13 +237,13 @@ async def test_keeper_sync_copies_share_one_aiobotocore_session(
     }
     puts: list[str] = []
 
-    def _record_put(request: httpx.Request) -> httpx.Response:
+    def _record_put(request: httpx2.Request) -> httpx2.Response:
         if request.method == "PUT":
             puts.append(request.url.path)
-        return httpx.Response(200)
+        return httpx2.Response(200)
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(_record_put)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(_record_put)
     ) as http_client:
         # The two steps ``_startup`` takes before building the factory
         # builder: one session per process, and the shared LTD source
@@ -367,13 +367,13 @@ async def test_keeper_sync_and_job_stores_open_two_clients_in_all(
     }
     puts: list[str] = []
 
-    def _record_put(request: httpx.Request) -> httpx.Response:
+    def _record_put(request: httpx2.Request) -> httpx2.Response:
         if request.method == "PUT":
             puts.append(request.url.path)
-        return httpx.Response(200)
+        return httpx2.Response(200)
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(_record_put)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(_record_put)
     ) as http_client:
         aiobotocore_session = get_session()
         source = await initialize_worker_ltd_s3_source(
