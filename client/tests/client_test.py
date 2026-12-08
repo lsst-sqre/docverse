@@ -97,7 +97,7 @@ def _project_response(slug: str, **overrides: Any) -> dict[str, Any]:
 @pytest.mark.asyncio
 async def test_create_build() -> None:
     """POST to builds endpoint with correct JSON and auth header."""
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.post("/orgs/myorg/projects/myproj/builds").mock(
             return_value=httpx.Response(201, json=_build_response())
         )
@@ -124,7 +124,7 @@ async def test_create_build_omits_content_hash_by_default() -> None:
     given, so the client must omit the key rather than send ``null`` —
     the field's ``sha256:`` pattern applies to whatever is sent.
     """
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.post("/orgs/myorg/projects/myproj/builds").mock(
             return_value=httpx.Response(
                 201, json=_build_response(content_hash="sha256:" + "0" * 64)
@@ -144,7 +144,7 @@ async def test_create_build_with_annotations() -> None:
     annotations = BuildAnnotations(
         commit_sha="abc123", ci_platform="github-actions"
     )
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.post("/orgs/myorg/projects/myproj/builds").mock(
             return_value=httpx.Response(
                 201,
@@ -182,7 +182,7 @@ async def test_upload_tarball(tmp_path: Path) -> None:
 
     presigned_url = "https://storage.example.com/presigned-put"
 
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         route = router.put(presigned_url).mock(
             return_value=httpx.Response(200)
         )
@@ -199,7 +199,7 @@ async def test_upload_tarball(tmp_path: Path) -> None:
 async def test_complete_upload() -> None:
     """PATCH to build self_url with uploaded status."""
     build_url = "/orgs/testorg/projects/testproj/builds/" + BUILD_ID
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.patch(build_url).mock(
             return_value=httpx.Response(
                 200,
@@ -221,7 +221,7 @@ async def test_complete_upload() -> None:
 async def test_get_job() -> None:
     """GET to job URL returns parsed QueueJob."""
     job_url = "/orgs/testorg/jobs/" + JOB_ID
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         router.get(job_url).mock(
             return_value=httpx.Response(
                 200,
@@ -246,7 +246,7 @@ async def test_wait_for_job_completed(monkeypatch: pytest.MonkeyPatch) -> None:
         httpx.Response(200, json=_job_response(status="in_progress")),
         httpx.Response(200, json=_job_response(status="completed")),
     ]
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         router.get(queue_url).mock(side_effect=responses)
 
         with patch("docverse._client.asyncio.sleep"):
@@ -262,7 +262,7 @@ async def test_wait_for_job_failed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("docverse._client._BACKOFF_INITIAL", 0)
 
     queue_url = "/queue/jobs/" + JOB_ID
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         router.get(queue_url).mock(
             return_value=httpx.Response(
                 200,
@@ -296,7 +296,7 @@ async def test_list_organizations() -> None:
             "role": "reader",
         },
     ]
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.get("/orgs").mock(
             return_value=httpx.Response(200, json=payload)
         )
@@ -313,7 +313,7 @@ async def test_list_organizations() -> None:
 @pytest.mark.asyncio
 async def test_list_organizations_empty() -> None:
     """GET /orgs with no memberships returns an empty list."""
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         router.get("/orgs").mock(return_value=httpx.Response(200, json=[]))
         async with DocverseClient(BASE_URL, TOKEN) as client:
             orgs = await client.list_organizations()
@@ -332,7 +332,7 @@ async def test_update_member() -> None:
         "principal_type": "user",
         "role": "admin",
     }
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.patch("/orgs/myorg/members/user:jdoe").mock(
             return_value=httpx.Response(200, json=payload)
         )
@@ -355,7 +355,7 @@ async def test_update_keeper_sync_config() -> None:
         "ltd_base_url": "https://keeper.lsst.codes/",
         "project_slugs": ["dmtn-001"],
     }
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.patch("/orgs/myorg/keeper-sync").mock(
             return_value=httpx.Response(200, json=payload)
         )
@@ -386,7 +386,7 @@ async def test_update_keeper_sync_config_ignores_unknown_response_field() -> (
         "project_slugs": ["dmtn-001"],
         "future_scope_field": ["not-yet-a-thing"],
     }
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         router.patch("/orgs/myorg/keeper-sync").mock(
             return_value=httpx.Response(200, json=payload)
         )
@@ -411,7 +411,7 @@ def test_org_membership_update_forbids_identity_fields() -> None:
 @pytest.mark.asyncio
 async def test_http_error() -> None:
     """Non-2xx response raises DocverseClientError with status_code."""
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         router.post("/orgs/x/projects/y/builds").mock(
             return_value=httpx.Response(403, text="Forbidden")
         )
@@ -435,7 +435,7 @@ async def test_restore_build() -> None:
     the server does not re-run it — so the round-trip has to carry the
     status through rather than assume the build is live again.
     """
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.post(
             f"/orgs/myorg/projects/myproj/builds/{BUILD_ID}/restore"
         ).mock(
@@ -468,7 +468,7 @@ async def test_restore_build_raises_on_purged_build() -> None:
     reclaimed. Swallowing that would tell an operator their restore
     worked when the files are gone for good.
     """
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         router.post(
             f"/orgs/myorg/projects/myproj/builds/{BUILD_ID}/restore"
         ).mock(return_value=httpx.Response(409, text="already purged"))
@@ -511,7 +511,7 @@ async def test_restore_edition() -> None:
     The server republishes the restored edition's build, so the round
     trip has to carry the ``pending`` publish status through.
     """
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.post(
             "/orgs/myorg/projects/myproj/editions/DM-1/restore"
         ).mock(
@@ -531,7 +531,7 @@ async def test_restore_edition() -> None:
 @pytest.mark.asyncio
 async def test_restore_edition_raises_when_not_deleted() -> None:
     """A 404 (no deleted edition with that slug) is a client error."""
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         router.post("/orgs/myorg/projects/myproj/editions/live/restore").mock(
             return_value=httpx.Response(404, text="not found")
         )
@@ -552,7 +552,7 @@ async def test_list_projects_follows_next_link() -> None:
     the walk knows to stop.
     """
     page_two_url = f"{BASE_URL}/orgs/myorg/projects?order=slug&cursor=c2"
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.get("/orgs/myorg/projects").mock(
             side_effect=[
                 httpx.Response(
@@ -597,7 +597,7 @@ async def test_list_projects_forwards_query_parameters() -> None:
     overlap is switched off here so the timestamp on the wire is the
     one the caller passed; the default backdating has its own test.
     """
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.get("/orgs/myorg/projects").mock(
             return_value=httpx.Response(200, json=[])
         )
@@ -627,7 +627,7 @@ async def test_list_projects_backdates_updated_since_by_the_overlap() -> None:
     earlier than the caller believes it needs is what keeps that row
     from being skipped forever.
     """
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.get("/orgs/myorg/projects").mock(
             return_value=httpx.Response(200, json=[])
         )
@@ -655,7 +655,7 @@ async def test_list_projects_sends_preconditions_on_first_page_only() -> None:
     the result so the next poll can send it again.
     """
     page_two_url = f"{BASE_URL}/orgs/myorg/projects?order=slug&cursor=c2"
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.get("/orgs/myorg/projects").mock(
             side_effect=[
                 httpx.Response(
@@ -693,7 +693,7 @@ async def test_list_projects_not_modified() -> None:
     to page through; the empty ``projects`` list is explained by
     ``not_modified`` rather than mistaken for an empty organization.
     """
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         route = router.get("/orgs/myorg/projects").mock(
             return_value=httpx.Response(304, headers={"ETag": 'W/"abc123"'})
         )
@@ -711,7 +711,7 @@ async def test_list_projects_not_modified() -> None:
 @pytest.mark.asyncio
 async def test_list_projects_raises_on_error_status() -> None:
     """A non-2xx page is an error, not an empty listing."""
-    async with respx.mock(base_url=BASE_URL) as router:
+    async with respx.mock(base_url=BASE_URL, using="httpcore2") as router:
         router.get("/orgs/myorg/projects").mock(
             return_value=httpx.Response(403, text="Forbidden")
         )

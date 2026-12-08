@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, cast
 
 import httpx
+import httpx2
 import pytest
 import structlog
 from safir.github import GitHubAppClientFactory
@@ -73,7 +74,7 @@ async def _seed_binding(
 def _make_syncer(
     session: AsyncSession,
     *,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_github: GitHubMock,
 ) -> DashboardTemplateSyncer:
     logger = _logger()
@@ -124,7 +125,7 @@ async def test_sync_writes_content_and_files_on_first_sync(
         etag='W/"tree-etag-1"',
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -177,7 +178,7 @@ async def test_sync_captures_github_numeric_ids_on_first_sync(
         owner_id=111,
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -235,7 +236,7 @@ async def test_sync_does_not_overwrite_populated_ids_on_resync(
         owner_id=11,
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -275,7 +276,7 @@ async def test_sync_etag_unchanged_does_not_rewrite_content(
         etag='W/"tree-etag-1"',
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -315,7 +316,7 @@ async def test_sync_invalid_template_toml_marks_failed_and_keeps_prior_content(
         tree_sha="tree-good",
         etag='W/"tree-etag-good"',
     )
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -341,7 +342,7 @@ async def test_sync_invalid_template_toml_marks_failed_and_keeps_prior_content(
         tree_sha="tree-bad",
         etag='W/"tree-etag-bad"',
     )
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -395,7 +396,7 @@ async def test_sync_empty_switcher_template_marks_failed(
         },
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -434,7 +435,7 @@ async def test_sync_missing_template_toml_marks_failed(
         files={"dashboard.html.jinja": b"<html>no toml</html>"},
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -464,7 +465,7 @@ async def test_sync_missing_binding_raises_not_found(
     mock_github: GitHubMock,
 ) -> None:
     """An unknown binding id raises NotFoundError without a GitHub call."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -490,7 +491,7 @@ async def test_sync_github_error_records_failure_without_clearing_content(
     # Seed the installation lookup + repo metadata so auth and the
     # initial repo fetch succeed, then wire an explicit 404 on the
     # tree's commit lookup so the fetcher raises
-    # ``httpx.HTTPStatusError`` (a subclass of ``httpx.HTTPError``) and
+    # ``httpx2.HTTPStatusError`` (a subclass of ``httpx2.HTTPError``) and
     # the syncer records the failure via its narrow catch.
     mock_github.seed_installation("acme", "broken", installation_id=77)
     mock_github.seed_repo("acme", "broken")
@@ -498,7 +499,7 @@ async def test_sync_github_error_records_failure_without_clearing_content(
         "https://api.github.com/repos/acme/broken/commits/main"
     ).mock(return_value=httpx.Response(404, json={"message": "Not Found"}))
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -528,7 +529,7 @@ async def test_sync_unexpected_auth_error_propagates(
     """Unexpected errors from the app-client lookup propagate.
 
     The syncer's failure-recording catches only the known-bad cases
-    (``httpx.HTTPError``, gidgethub exceptions). A programming bug that
+    (``httpx2.HTTPError``, gidgethub exceptions). A programming bug that
     surfaces as ``RuntimeError`` must bubble up so the worker's outer
     ``except Exception`` records it with a full traceback, rather than
     being hidden as a user-visible sync failure.
@@ -550,7 +551,7 @@ async def test_sync_unexpected_auth_error_propagates(
             raise RuntimeError(msg)
 
     logger = _logger()
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = DashboardTemplateSyncer(
             binding_store=DashboardGitHubTemplateBindingStore(
                 session=db_session, logger=logger
@@ -575,7 +576,7 @@ async def test_sync_unexpected_fetch_error_propagates(
 ) -> None:
     """An unexpected error raised during tree fetch propagates.
 
-    The fetch block's catch is narrowed to ``httpx.HTTPError``; a
+    The fetch block's catch is narrowed to ``httpx2.HTTPError``; a
     programming bug that surfaces as ``RuntimeError`` must reach the
     worker's outer handler so it's logged with a traceback instead of
     being recorded as a generic user-visible sync failure.
@@ -602,7 +603,7 @@ async def test_sync_unexpected_fetch_error_propagates(
 
     monkeypatch.setattr(sync_module, "GitHubTreeFetcher", _ExplodingFetcher)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )
@@ -631,7 +632,7 @@ async def test_sync_invalid_app_private_key_records_failure(
         await db_session.commit()
 
     logger = _logger()
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         bad_factory = GitHubAppClientFactory(
             id=mock_github.app_id,
             key="not-a-real-pem",
@@ -708,7 +709,7 @@ async def test_sync_unexpected_parse_error_propagates(
 
     monkeypatch.setattr(sync_module, "parse_template_toml", _exploding_parse)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         syncer = _make_syncer(
             db_session, http_client=http_client, mock_github=mock_github
         )

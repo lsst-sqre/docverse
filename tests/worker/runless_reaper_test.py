@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.arq import MockArqQueue
@@ -314,7 +314,7 @@ async def _read_build_status(build_id: int) -> BuildStatus:
     raise AssertionError("No database session available")
 
 
-def _make_ctx(http_client: httpx.AsyncClient) -> dict[str, Any]:
+def _make_ctx(http_client: httpx2.AsyncClient) -> dict[str, Any]:
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     return make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
 
@@ -338,7 +338,7 @@ async def test_reaper_fails_stuck_in_progress(
             project_id=101,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await spec.reaper(ctx)
@@ -383,7 +383,7 @@ async def test_reaper_sweeps_orphan_queued_row(
             project_id=202,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await spec.reaper(ctx)
@@ -425,7 +425,7 @@ async def test_reaper_no_op_logs_debug_not_warning(
             project_id=303,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -496,7 +496,7 @@ async def test_reaper_warning_includes_count_and_public_ids(
             project_id=405,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -560,7 +560,7 @@ async def test_reaper_threshold_is_configurable(
             project_id=505,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await spec.reaper(ctx)
@@ -620,7 +620,7 @@ async def test_reaper_isolates_other_main_pool_kinds(
             await db_session.refresh(other_row)
             other_ids.append(other_row.id)
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await spec.reaper(ctx)
@@ -669,7 +669,7 @@ async def test_reaper_fails_abandoned_queued_row(
             project_id=707,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await spec.reaper(ctx)
@@ -704,7 +704,7 @@ async def test_reaper_spares_queued_row_arq_still_knows(
     ``backend_job_id`` arq still knows must survive even when it is
     orders of magnitude older than the threshold.
     """
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     live_metadata = await ctx["arq_queue"].enqueue(spec.kind.value)
 
@@ -780,7 +780,7 @@ async def test_reaper_backend_unreachable_skips_only_abandoned_sweep(
             project_id=711,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
 
     async def _explode(*args: Any, **kwargs: Any) -> None:
@@ -880,7 +880,7 @@ async def test_reaper_backend_stall_keeps_silent_and_orphan_reaps(
             project_id=717,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     reached_backend = asyncio.Event()
 
@@ -969,7 +969,7 @@ async def test_reaper_warning_names_sweep_and_backend_job_id(
             project_id=714,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -1053,7 +1053,7 @@ async def test_build_processing_reaper_fails_stranded_build(
             build_id=covered_id,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -1107,7 +1107,7 @@ async def test_build_processing_reaper_sweeps_build_its_silent_sweep_freed(
             build_id=build_id,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -1167,7 +1167,7 @@ async def test_build_processing_reaper_sweeps_build_its_abandoned_sweep_freed(
             build_id=build_id,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -1221,7 +1221,7 @@ async def test_build_processing_reaper_no_stranded_builds_logs_debug(
             build_id=build_id,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -1289,7 +1289,7 @@ async def test_dashboard_build_reaper_unwedges_the_project(
                 is None
             )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await dashboard_build_reaper(ctx)
@@ -1347,7 +1347,7 @@ async def test_reaped_jobs_ids_grep_against_the_skip_warning(
             project_id=9090,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as reaper_logs:

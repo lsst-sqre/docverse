@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
 import pytest_asyncio
 import respx
@@ -195,8 +196,8 @@ class _FakeLtdSource(LtdSourceProtocol):
 
 
 @pytest_asyncio.fixture
-async def http_client() -> AsyncGenerator[httpx.AsyncClient]:
-    async with httpx.AsyncClient() as client:
+async def http_client() -> AsyncGenerator[httpx2.AsyncClient]:
+    async with httpx2.AsyncClient() as client:
         yield client
 
 
@@ -233,7 +234,7 @@ async def _seed_org(
 
 def _build_service(
     session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     object_store: MockObjectStore,
     source_objects: dict[str, bytes],
     *,
@@ -380,7 +381,7 @@ def _build_draft_retirer(
 def _make_proactive_deps(
     *,
     session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_github: GitHubMock,
 ) -> tuple[
     ProjectGitHubBindingResolver,
@@ -523,7 +524,7 @@ def _make_client_tarball(files: dict[str, bytes]) -> bytes:
 @pytest.mark.asyncio
 async def test_sync_project_creates_project_edition_and_build(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Brand-new project: project + ``__main`` edition + build all created."""
@@ -601,7 +602,7 @@ async def test_sync_project_creates_project_edition_and_build(
 async def test_sync_project_reports_a_created_project_after_commit(
     db_session: AsyncSession,
     db_session_factory: async_sessionmaker[AsyncSession],
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A project the sync creates reaches ``on_project_created`` committed.
@@ -645,7 +646,7 @@ async def test_sync_project_reports_a_created_project_after_commit(
 @pytest.mark.asyncio
 async def test_sync_project_does_not_report_an_existing_project(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A re-sync of a project the sync already created reports nothing.
@@ -683,7 +684,7 @@ async def test_sync_project_does_not_report_an_existing_project(
 @pytest.mark.asyncio
 async def test_sync_project_continues_when_on_project_created_raises(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -731,7 +732,7 @@ async def test_sync_project_continues_when_on_project_created_raises(
 @pytest.mark.asyncio
 async def test_sync_short_circuits_when_state_matches_ltd(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A second sync run with unchanged LTD state must not copy content."""
@@ -770,7 +771,7 @@ async def test_sync_short_circuits_when_state_matches_ltd(
 @pytest.mark.asyncio
 async def test_sync_does_not_short_circuit_when_state_missing_docverse_id(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """State with matching date but null docverse_id must not short-circuit.
@@ -832,7 +833,7 @@ async def test_sync_does_not_short_circuit_when_state_missing_docverse_id(
 @pytest.mark.asyncio
 async def test_resync_detects_new_build_via_date_rebuilt(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Newer LTD ``date_rebuilt`` triggers a fresh build sync."""
@@ -918,7 +919,7 @@ async def test_resync_detects_new_build_via_date_rebuilt(
 @pytest.mark.asyncio
 async def test_branch_edition_creates_new_draft_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A non-main LTD edition becomes a Docverse ``draft`` edition."""
@@ -1008,7 +1009,7 @@ async def _read_edition_clock(
 @pytest.mark.asyncio
 async def test_fresh_import_stamps_the_edition_with_ltd_dates(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An imported edition carries LTD's history, not the import moment.
@@ -1103,7 +1104,7 @@ def _rebuild_ltd_main(
 @pytest.mark.asyncio
 async def test_backfill_first_import_measures_no_ltd_lag(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A project's backfill imports its editions without a sync lag.
@@ -1145,7 +1146,7 @@ async def test_backfill_first_import_measures_no_ltd_lag(
 )
 async def test_rebuild_of_a_mirrored_edition_measures_ltd_lag(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     rebuilt_ago: timedelta | None,
 ) -> None:
@@ -1202,7 +1203,7 @@ async def test_rebuild_of_a_mirrored_edition_measures_ltd_lag(
 @pytest.mark.asyncio
 async def test_short_circuited_visit_measures_no_ltd_lag(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A visit whose build short-circuited reports no sync lag.
@@ -1242,7 +1243,7 @@ async def test_short_circuited_visit_measures_no_ltd_lag(
 )
 async def test_retried_first_import_measures_ltd_lag_as_a_first_import(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
     created_after_project: timedelta,
@@ -1275,8 +1276,8 @@ async def test_retried_first_import_measures_ltd_lag_as_a_first_import(
         ScriptedUploadStore(
             {
                 "index.html": [
-                    httpx.ConnectTimeout("first"),
-                    httpx.ConnectTimeout("second"),
+                    httpx2.ConnectTimeout("first"),
+                    httpx2.ConnectTimeout("second"),
                 ]
             }
         ),
@@ -1369,7 +1370,7 @@ def _branch_edition_payload(
 )
 async def test_first_import_measures_ltd_lag_for_editions_newer_than_project(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     created_after_project: timedelta,
     rebuilt_ago: timedelta | None,
@@ -1429,7 +1430,7 @@ async def test_first_import_measures_ltd_lag_for_editions_newer_than_project(
 @pytest.mark.asyncio
 async def test_first_build_of_edition_first_seen_build_less_measures_ltd_lag(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A new branch first seen before its upload landed measures its lag.
@@ -1487,7 +1488,7 @@ async def test_first_build_of_edition_first_seen_build_less_measures_ltd_lag(
 @pytest.mark.asyncio
 async def test_failed_clock_stamp_still_reports_the_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1534,7 +1535,7 @@ async def test_failed_clock_stamp_still_reports_the_edition(
 @pytest.mark.asyncio
 async def test_fresh_import_stamp_leaves_the_project_clock(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The edition stamp never writes ``projects.date_updated``.
@@ -1626,7 +1627,7 @@ async def _read_build_clock(
 @pytest.mark.asyncio
 async def test_fresh_import_stamps_the_build_with_ltd_dates(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A synced build carries LTD's build date, not the import moment.
@@ -1682,7 +1683,7 @@ async def test_fresh_import_stamps_the_build_with_ltd_dates(
 @pytest.mark.asyncio
 async def test_short_circuited_visit_restamps_a_sync_time_build(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1746,7 +1747,7 @@ async def test_short_circuited_visit_restamps_a_sync_time_build(
 @pytest.mark.asyncio
 async def test_short_circuited_visit_restamps_a_sync_time_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A "state matches LTD" visit moves the edition's clock to LTD's too.
@@ -1821,7 +1822,7 @@ async def _read_row_version(
 @pytest.mark.asyncio
 async def test_steady_state_visit_writes_no_clock(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A visit whose rows already carry LTD's clock writes nothing.
@@ -1876,7 +1877,7 @@ async def test_steady_state_visit_writes_no_clock(
 @pytest.mark.asyncio
 async def test_native_repoint_keeps_the_edition_clock(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An edition that moved on to a native build keeps its own clock.
@@ -1981,7 +1982,7 @@ def test_restamped_edition_count_counts_restamped_outcomes() -> None:
 @pytest.mark.asyncio
 async def test_shared_build_keeps_the_earliest_ltd_date(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Two LTD builds of one content share one clock: the earlier one.
@@ -2139,7 +2140,7 @@ def _seed_ltd_shared_row_pair(
 @pytest.mark.parametrize("pair", _SHARED_ROW_PAIRS)
 async def test_ltd_editions_sharing_a_row_settle_on_the_earliest_clock(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     pair: str,
 ) -> None:
@@ -2211,7 +2212,7 @@ async def test_ltd_editions_sharing_a_row_settle_on_the_earliest_clock(
 @pytest.mark.asyncio
 async def test_rebuild_of_a_sharing_edition_moves_the_row_clock_forward(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An LTD rebuild still dates a shared row, later than it settled.
@@ -2370,7 +2371,7 @@ def _seed_ltd_ticket_branch(
 @pytest.mark.asyncio
 async def test_keeper_sync_adopts_native_git_ref_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """keeper-sync adopts a differently-slugged native edition on one ref.
@@ -2459,7 +2460,7 @@ async def test_keeper_sync_adopts_native_git_ref_edition(
 @pytest.mark.asyncio
 async def test_adopted_git_ref_edition_is_stamped_with_ltd_dates(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An edition adopted by ``git_ref`` takes LTD's clock like any other.
@@ -2504,7 +2505,7 @@ async def test_adopted_git_ref_edition_is_stamped_with_ltd_dates(
 @pytest.mark.asyncio
 async def test_sync_build_refuses_half_uploaded_build(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """LTD build with ``uploaded=False`` must not be synced.
@@ -2550,7 +2551,7 @@ async def test_sync_build_refuses_half_uploaded_build(
 )
 async def test_sync_edition_round_trips_version_modes(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     ltd_mode: str,
     expected_tracking_mode: TrackingMode,
@@ -2612,7 +2613,7 @@ async def test_sync_edition_round_trips_version_modes(
 @pytest.mark.asyncio
 async def test_sync_edition_imports_lsst_doc_branch_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A branch-tracking ``lsst_doc`` edition imports as a draft.
@@ -2683,7 +2684,7 @@ async def test_sync_edition_imports_lsst_doc_branch_edition(
 @pytest.mark.asyncio
 async def test_sync_edition_imports_manual_as_pinned_git_ref(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """``manual`` LTD editions become ``git_ref`` pinned to the build's ref.
@@ -2763,7 +2764,7 @@ async def test_sync_edition_imports_manual_as_pinned_git_ref(
 @pytest.mark.asyncio
 async def test_sync_edition_imports_lsst_doc_main_without_tracked_refs(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An ``lsst_doc`` main edition with ``tracked_refs: null`` imports.
@@ -2829,7 +2830,7 @@ async def test_sync_edition_imports_lsst_doc_main_without_tracked_refs(
 @pytest.mark.asyncio
 async def test_sync_build_reclaims_orphaned_pending_placeholder(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Stale orphans get reclaimed before the next placeholder is created.
@@ -2938,7 +2939,7 @@ async def test_sync_build_reclaims_orphaned_pending_placeholder(
 @pytest.mark.asyncio
 async def test_sync_build_does_not_reclaim_recent_pending_placeholders(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Recent placeholders stay ``pending`` — they may belong to a peer.
@@ -3024,7 +3025,7 @@ async def test_sync_build_does_not_reclaim_recent_pending_placeholders(
 @pytest.mark.asyncio
 async def test_dual_upload_convergence_links_existing_build_and_skips_copy(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Skip the copy and link state when content matches an existing build.
@@ -3160,7 +3161,7 @@ async def test_dual_upload_convergence_links_existing_build_and_skips_copy(
 @pytest.mark.asyncio
 async def test_dual_upload_convergence_repoints_edition_when_pointer_differs(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Convergence updates the edition pointer when it points elsewhere.
@@ -3289,7 +3290,7 @@ async def test_dual_upload_convergence_repoints_edition_when_pointer_differs(
 )
 async def test_client_upload_and_ltd_sync_converge_on_same_content(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     *,
     client_ships_caches: bool,
@@ -3471,7 +3472,7 @@ async def test_now_helper_returns_aware_datetime() -> None:
 @pytest.mark.asyncio
 async def test_sync_project_invokes_on_edition_synced_per_outcome(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The callback fires once per edition with the same outcome objects.
@@ -3560,7 +3561,7 @@ async def test_sync_project_invokes_on_edition_synced_per_outcome(
 @pytest.mark.asyncio
 async def test_sync_project_continues_when_callback_raises(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A raising callback on edition N must not stop edition N+1's sync.
@@ -3758,7 +3759,7 @@ def _seed_n_branch_editions(
 @pytest.mark.asyncio
 async def test_sync_project_aborts_after_consecutive_edition_failures(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -3816,7 +3817,7 @@ async def test_sync_project_aborts_after_consecutive_edition_failures(
 @pytest.mark.asyncio
 async def test_sync_project_success_resets_consecutive_failure_counter(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -3886,7 +3887,7 @@ async def test_sync_project_success_resets_consecutive_failure_counter(
 @pytest.mark.asyncio
 async def test_sync_project_short_circuit_does_not_reset_failure_counter(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -3962,7 +3963,7 @@ async def test_sync_project_short_circuit_does_not_reset_failure_counter(
 @pytest.mark.asyncio
 async def test_sync_project_proactive_skip_is_counter_neutral(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4020,7 +4021,7 @@ async def test_sync_project_proactive_skip_is_counter_neutral(
 @pytest.mark.asyncio
 async def test_sync_project_buildless_edition_is_counter_neutral(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4098,7 +4099,7 @@ async def test_sync_project_buildless_edition_is_counter_neutral(
 @pytest.mark.asyncio
 async def test_sync_project_fails_when_every_attempted_edition_fails(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4150,7 +4151,7 @@ async def test_sync_project_fails_when_every_attempted_edition_fails(
 @pytest.mark.asyncio
 async def test_sync_project_permanent_denials_alone_are_not_systemic(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4219,7 +4220,7 @@ async def test_sync_project_permanent_denials_alone_are_not_systemic(
 @pytest.mark.asyncio
 async def test_sync_project_unresolvable_git_ref_is_not_systemic(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An edition with no derivable git ref is a permanent per-edition fault.
@@ -4262,7 +4263,7 @@ async def test_sync_project_unresolvable_git_ref_is_not_systemic(
 @pytest.mark.asyncio
 async def test_sync_project_manual_edition_without_git_refs_is_not_systemic(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A ``manual`` edition whose build names no ref fails per-edition.
@@ -4308,7 +4309,7 @@ async def test_sync_project_manual_edition_without_git_refs_is_not_systemic(
 @pytest.mark.asyncio
 async def test_sync_project_transport_failure_amid_denials_still_aborts(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4332,7 +4333,7 @@ async def test_sync_project_transport_failure_amid_denials_still_aborts(
         *, ltd_edition: LtdEdition, **kwargs: object
     ) -> None:
         if ltd_edition.ltd_id > denied:
-            raise httpx.ConnectError("LTD is unreachable")
+            raise httpx2.ConnectError("LTD is unreachable")
         raise LtdSourceAccessDeniedError(
             bucket="lsst-the-docs",
             key=f"pipelines/builds/{200 + ltd_edition.ltd_id}/index.html",
@@ -4346,7 +4347,7 @@ async def test_sync_project_transport_failure_amid_denials_still_aborts(
     with pytest.raises(KeeperSyncSystemicFailureError) as exc_info:
         await service.sync_project(org_id=org_id, ltd_slug="pipelines")
 
-    assert isinstance(exc_info.value.__cause__, httpx.ConnectError)
+    assert isinstance(exc_info.value.__cause__, httpx2.ConnectError)
     # The count is of everything that failed, not just the systemic
     # evidence — nothing was imported either way.
     assert exc_info.value.consecutive_failures == total
@@ -4355,7 +4356,7 @@ async def test_sync_project_transport_failure_amid_denials_still_aborts(
 @pytest.mark.asyncio
 async def test_sync_project_systemic_message_caps_the_slug_list(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4397,7 +4398,7 @@ async def test_sync_project_systemic_message_caps_the_slug_list(
 @pytest.mark.asyncio
 async def test_sync_project_isolates_a_failing_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """One raising edition costs one edition, not the rest of the project.
@@ -4443,7 +4444,7 @@ async def test_sync_project_isolates_a_failing_edition(
 @pytest.mark.asyncio
 async def test_sync_project_captures_edition_failure_to_sentry(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4478,7 +4479,7 @@ async def test_sync_project_captures_edition_failure_to_sentry(
 @pytest.mark.asyncio
 async def test_sync_project_reports_no_failures_when_all_editions_succeed(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The all-green project is unchanged: every outcome, no failures."""
@@ -4562,7 +4563,7 @@ def _copy_retry_logs(
 @pytest.mark.asyncio
 async def test_sync_build_reruns_copy_once_after_transport_failure(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4585,7 +4586,7 @@ async def test_sync_build_reruns_copy_once_after_transport_failure(
         MockObjectStore(),
         {"pipelines/builds/42/index.html": b"<html>v1</html>"},
         wrap_copy=_flaky_copy(
-            {"pipelines/builds/42": [httpx.ConnectTimeout("")]}, calls
+            {"pipelines/builds/42": [httpx2.ConnectTimeout("")]}, calls
         ),
         copy_retry_delay_seconds=7.0,
     )
@@ -4615,7 +4616,7 @@ async def test_sync_build_reruns_copy_once_after_transport_failure(
 @pytest.mark.asyncio
 async def test_sync_build_propagates_second_copy_transport_failure(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4630,8 +4631,8 @@ async def test_sync_build_propagates_second_copy_transport_failure(
         org_id = await _seed_org(db_session, slug="ks-copy-retry-twice")
 
     _seed_three_editions(mock_discovery)
-    first = httpx.ConnectTimeout("first")
-    second = httpx.ConnectTimeout("second")
+    first = httpx2.ConnectTimeout("first")
+    second = httpx2.ConnectTimeout("second")
     calls: list[tuple[str, str]] = []
     service = _build_service(
         db_session,
@@ -4666,7 +4667,7 @@ async def test_sync_build_propagates_second_copy_transport_failure(
 @pytest.mark.asyncio
 async def test_sync_build_does_not_rerun_copy_after_access_denied(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4719,7 +4720,7 @@ async def test_sync_build_does_not_rerun_copy_after_access_denied(
 @pytest.mark.asyncio
 async def test_sync_build_reruns_copy_when_transport_error_is_the_cause(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4735,7 +4736,7 @@ async def test_sync_build_reruns_copy_when_transport_error_is_the_cause(
 
     _seed_ltd(mock_discovery)
     wrapper = RuntimeError("upload failed")
-    wrapper.__cause__ = httpx.ConnectTimeout("")
+    wrapper.__cause__ = httpx2.ConnectTimeout("")
     calls: list[tuple[str, str]] = []
     service = _build_service(
         db_session,
@@ -4807,7 +4808,7 @@ class _FlakyDownloadLtdSource(_FakeLtdSource):
 )
 async def test_sync_build_reruns_copy_after_ltd_download_transport_failure(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
     error: Exception,
@@ -4815,7 +4816,7 @@ async def test_sync_build_reruns_copy_after_ltd_download_transport_failure(
     """A copy that loses the LTD bucket mid-download is re-run, and lands.
 
     Every copy reads LTD through aiobotocore as well as writing R2
-    through httpx, and a re-run is as safe on one end as the other. So a
+    through HTTPX2, and a re-run is as safe on one end as the other. So a
     botocore transport error from the LTD download earns the same one
     re-run, after the same wait, as an R2 connect timeout does.
     """
@@ -4876,7 +4877,7 @@ def _slow_down() -> ClientError:
 @pytest.mark.asyncio
 async def test_sync_build_does_not_rerun_copy_after_ltd_client_error(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -4934,7 +4935,7 @@ def test_retryable_transport_error_recognizes_a_botocore_transport_error() -> (
     """An LTD download that timed out is as retryable as an R2 upload.
 
     Every copy reads the LTD bucket through aiobotocore as well as
-    writing R2 through httpx, so a botocore transport error is the
+    writing R2 through HTTPX2, so a botocore transport error is the
     source-side leaf the build-level retry has to recognize.
     """
     error = ReadTimeoutError(endpoint_url=_LTD_ENDPOINT)
@@ -4956,7 +4957,7 @@ def test_retryable_transport_error_ignores_a_botocore_context() -> None:
 
     An exception raised while *handling* a dropped LTD connection says
     nothing about whether a re-run can succeed, so the implicit context
-    link is not followed for botocore errors any more than for httpx.
+    link is not followed for botocore errors any more than for HTTPX2.
     """
     handled = ConnectionClosedError(endpoint_url=_LTD_ENDPOINT)
     raised = RuntimeError("bug in the error handler")
@@ -4983,20 +4984,20 @@ def _record_copy_reports() -> tuple[
     return reports, _record
 
 
-def _forbidden() -> httpx.HTTPStatusError:
+def _forbidden() -> httpx2.HTTPStatusError:
     """Build the error ``raise_for_status`` gives for an R2 ``403``."""
-    request = httpx.Request("PUT", "https://r2.example/index.html")
-    return httpx.HTTPStatusError(
+    request = httpx2.Request("PUT", "https://r2.example/index.html")
+    return httpx2.HTTPStatusError(
         "403 Forbidden",
         request=request,
-        response=httpx.Response(403, request=request),
+        response=httpx2.Response(403, request=request),
     )
 
 
 @pytest.mark.asyncio
 async def test_sync_build_reports_the_copy_and_its_retried_objects(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A copied build is reported once, with the uploads that needed retries.
@@ -5037,7 +5038,7 @@ async def test_sync_build_reports_the_copy_and_its_retried_objects(
 @pytest.mark.asyncio
 async def test_sync_build_reports_a_rerun_copy_as_one_copy(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -5058,7 +5059,7 @@ async def test_sync_build_reports_a_rerun_copy_as_one_copy(
         db_session,
         http_client,
         # The first import's upload lands; the rebuild's first pass fails.
-        ScriptedUploadStore({"index.html": [1, httpx.ConnectTimeout("")]}),
+        ScriptedUploadStore({"index.html": [1, httpx2.ConnectTimeout("")]}),
         source_objects,
         copy_retry_delay_seconds=7.0,
         on_build_copied=on_build_copied,
@@ -5090,7 +5091,7 @@ async def test_sync_build_reports_a_rerun_copy_as_one_copy(
 @pytest.mark.asyncio
 async def test_sync_build_reports_a_copy_that_failed_both_passes(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -5117,8 +5118,8 @@ async def test_sync_build_reports_a_copy_that_failed_both_passes(
                 # passes fail.
                 "index.html": [
                     1,
-                    httpx.ConnectTimeout("first"),
-                    httpx.ConnectTimeout("second"),
+                    httpx2.ConnectTimeout("first"),
+                    httpx2.ConnectTimeout("second"),
                 ]
             }
         ),
@@ -5153,7 +5154,7 @@ async def test_sync_build_reports_a_copy_that_failed_both_passes(
 @pytest.mark.asyncio
 async def test_sync_build_reports_a_copy_that_failed_without_a_rerun(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -5191,7 +5192,7 @@ async def test_sync_build_reports_a_copy_that_failed_without_a_rerun(
 @pytest.mark.asyncio
 async def test_sync_build_reports_the_excluded_keys_it_left_behind(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The report counts the cache keys the copy skipped (PRD #853).
@@ -5236,7 +5237,7 @@ async def test_sync_build_reports_the_excluded_keys_it_left_behind(
 @pytest.mark.asyncio
 async def test_sync_build_reports_no_excluded_count_before_listing(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -5274,7 +5275,7 @@ async def test_sync_build_reports_no_excluded_count_before_listing(
 @pytest.mark.asyncio
 async def test_sync_build_isolates_a_raising_copy_report_hook(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -5348,7 +5349,7 @@ def test_measure_ltd_lag_seconds_reports_none_when_incomparable(
 @pytest.mark.asyncio
 async def test_failed_copy_report_error_cannot_replace_the_copy_error(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -5416,7 +5417,7 @@ async def test_failed_copy_report_error_cannot_replace_the_copy_error(
 @pytest.mark.asyncio
 async def test_sync_edition_short_circuits_when_tombstoned(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A ``manual_delete`` tombstone short-circuits ``sync_edition``.
@@ -5559,7 +5560,7 @@ async def test_sync_edition_short_circuits_when_tombstoned(
 @pytest.mark.asyncio
 async def test_sync_project_short_circuits_when_tombstoned(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A tombstoned project state row short-circuits ``sync_project``.
@@ -5617,7 +5618,7 @@ async def test_sync_project_short_circuits_when_tombstoned(
 @pytest.mark.asyncio
 async def test_sync_edition_does_not_crash_on_soft_deleted_tombstoned_row(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -5776,7 +5777,7 @@ def _version_edition_payload(
 @pytest.mark.asyncio
 async def test_sync_imports_version_ref_edition_as_release(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A ``git_refs`` edition tracking ``15.2.1`` imports as a release.
@@ -5829,7 +5830,7 @@ async def test_sync_imports_version_ref_edition_as_release(
 @pytest.mark.asyncio
 async def test_sync_kind_honors_org_slug_rewrite_rules(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An org-configured rule beats the built-in version heuristic.
@@ -5884,7 +5885,7 @@ async def test_sync_kind_honors_org_slug_rewrite_rules(
 @pytest.mark.asyncio
 async def test_sync_imports_ticket_branch_edition_as_draft(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Ticket-branch editions keep importing as drafts.
@@ -5953,7 +5954,7 @@ async def test_sync_imports_ticket_branch_edition_as_draft(
 async def test_sync_imports_version_mode_editions_by_mode(
     *,
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     ltd_mode: str,
     git_ref: str,
@@ -6023,7 +6024,7 @@ def _weekly_build_payload(git_ref: str) -> dict:  # type: ignore[type-arg]
 @pytest.mark.asyncio
 async def test_sync_imports_the_ltd_weekly_meta_edition_as_release(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """LTD pipelines' ``weekly`` edition imports as a release.
@@ -6160,7 +6161,7 @@ async def _seed_project_with_edition(
 @pytest.mark.asyncio
 async def test_resync_promotes_draft_edition_to_release(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A keeper-managed ``draft`` on a version ref heals to ``release``.
@@ -6217,7 +6218,7 @@ async def test_resync_promotes_draft_edition_to_release(
 async def test_resync_promotes_the_weekly_and_daily_meta_editions(
     *,
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     slug: str,
     ltd_mode: str,
@@ -6282,7 +6283,7 @@ async def test_resync_promotes_the_weekly_and_daily_meta_editions(
 @pytest.mark.asyncio
 async def test_resync_heals_a_wrongly_imported_release_back_to_draft(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A ``release`` the old mode table produced heals back to ``draft``.
@@ -6348,7 +6349,7 @@ async def test_resync_heals_a_wrongly_imported_release_back_to_draft(
 async def test_resync_kind_refresh_leaves_foreign_derivations_alone(
     *,
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     existing_kind: EditionKind,
     edition_slug: str,
@@ -6404,7 +6405,7 @@ async def test_resync_kind_refresh_leaves_foreign_derivations_alone(
 @pytest.mark.asyncio
 async def test_resync_kind_convergence_is_locked_and_logged(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -6497,7 +6498,7 @@ async def test_resync_kind_convergence_is_locked_and_logged(
 @pytest.mark.asyncio
 async def test_resync_respects_manual_demotion_to_draft(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An operator's ``release`` -> ``draft`` PATCH survives every poll.
@@ -6569,7 +6570,7 @@ async def test_resync_respects_manual_demotion_to_draft(
 async def test_resync_kind_refresh_covers_adopted_editions(
     *,
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     existing_kind: EditionKind,
     expected_kind: EditionKind,
@@ -6628,7 +6629,7 @@ async def test_resync_kind_refresh_covers_adopted_editions(
 @pytest.mark.asyncio
 async def test_resync_realigns_edition_when_create_loses_slug_race(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -6716,7 +6717,7 @@ async def test_resync_realigns_edition_when_create_loses_slug_race(
 @pytest.mark.asyncio
 async def test_sync_fresh_edition_create_needs_no_kind_rewrite(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -6835,7 +6836,7 @@ async def _seed_project(
 @pytest.mark.asyncio
 async def test_sync_kind_empty_project_rules_opt_out_of_org(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An explicit empty project rule list opts out of the org's rules.
@@ -6942,7 +6943,7 @@ def _seed_ltd_two_releases(
 @pytest.mark.asyncio
 async def test_sync_backfills_semver_aggregate_editions(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Syncing ``15.2.1`` creates ``15`` and ``15.2`` on the same build."""
@@ -7003,7 +7004,7 @@ async def test_sync_backfills_semver_aggregate_editions(
 @pytest.mark.asyncio
 async def test_sync_aggregates_suppressed_by_project_config(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A project opting out imports the release with no aggregates."""
@@ -7044,7 +7045,7 @@ async def test_sync_aggregates_suppressed_by_project_config(
 @pytest.mark.asyncio
 async def test_sync_aggregates_suppressed_by_org_config(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The org value applies when the project leaves its own null."""
@@ -7085,7 +7086,7 @@ async def test_sync_aggregates_suppressed_by_org_config(
 @pytest.mark.asyncio
 async def test_sync_advances_existing_aggregate_when_autocreation_off(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """``semver_aggregates=false`` stops creation, never advancement.
@@ -7149,7 +7150,7 @@ async def test_sync_advances_existing_aggregate_when_autocreation_off(
 @pytest.mark.asyncio
 async def test_enabling_aggregates_backfills_on_the_next_sync(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Re-enabling the knob heals the aggregates it had suppressed.
@@ -7225,7 +7226,7 @@ async def test_enabling_aggregates_backfills_on_the_next_sync(
 @pytest.mark.asyncio
 async def test_sync_aggregates_survive_slug_only_user_rule(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A slug-shaping user rule does not disable the backfill.
@@ -7278,7 +7279,7 @@ async def test_sync_aggregates_survive_slug_only_user_rule(
 @pytest.mark.asyncio
 async def test_sync_leaves_non_aggregate_edition_on_aggregate_slug(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An operator's own ``15`` edition is never converted or repointed."""
@@ -7383,7 +7384,7 @@ async def _read_edition_15(session: AsyncSession, edition_id: int) -> Any:
 
 async def _sync_release_15_2_1(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     *,
     org_id: int,
@@ -7407,7 +7408,7 @@ async def _sync_release_15_2_1(
 @pytest.mark.asyncio
 async def test_sync_leaves_differently_tracked_deleted_edition_on_aggregate(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -7453,7 +7454,7 @@ async def test_sync_leaves_differently_tracked_deleted_edition_on_aggregate(
 @pytest.mark.asyncio
 async def test_sync_revives_deleted_aggregate_on_its_tracking_mode(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A reaped ``semver_major`` ``15`` comes back for a ``15.x`` release.
@@ -7543,7 +7544,7 @@ async def _retire_aggregate(
 @pytest.mark.asyncio
 async def test_sync_reports_revived_aggregate_already_on_the_build(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A revived aggregate whose pointer stays put is still reported.
@@ -7596,7 +7597,7 @@ async def test_sync_reports_revived_aggregate_already_on_the_build(
 @pytest.mark.asyncio
 async def test_sync_reports_revived_aggregate_held_by_the_version_guard(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A revived aggregate on a newer release is reported, not moved.
@@ -7645,7 +7646,7 @@ async def test_sync_reports_revived_aggregate_held_by_the_version_guard(
 @pytest.mark.asyncio
 async def test_sync_leaves_manually_deleted_aggregate_deleted(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -7693,7 +7694,7 @@ async def test_sync_leaves_manually_deleted_aggregate_deleted(
 async def test_sync_creates_no_aggregates_for_non_semver_releases(
     *,
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     edition_slug: str,
     git_ref: str,
@@ -7740,7 +7741,7 @@ async def test_sync_creates_no_aggregates_for_non_semver_releases(
 @pytest.mark.asyncio
 async def test_sync_aggregate_never_moves_backwards(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A later-listed older release must not pull ``15`` back.
@@ -7809,7 +7810,7 @@ def _record_backfill_calls(
 @pytest.mark.asyncio
 async def test_resync_skips_aggregate_backfill_when_nothing_changed(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -7865,7 +7866,7 @@ async def test_resync_skips_aggregate_backfill_when_nothing_changed(
 @pytest.mark.asyncio
 async def test_short_circuited_sync_heals_aggregates_exactly_once(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -7988,7 +7989,7 @@ async def _seed_major_aggregate(
 @pytest.mark.asyncio
 async def test_aggregates_take_the_release_date_they_are_pointed_at(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """``15`` / ``15.2`` read as updated when their release was.
@@ -8063,7 +8064,7 @@ async def test_aggregates_take_the_release_date_they_are_pointed_at(
 @pytest.mark.asyncio
 async def test_aggregate_on_another_build_keeps_its_clock(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An aggregate serving a different build is not the release's to date.
@@ -8125,7 +8126,7 @@ async def test_aggregate_on_another_build_keeps_its_clock(
 @pytest.mark.asyncio
 async def test_operator_edition_on_an_aggregate_slug_keeps_its_clock(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An operator's own ``15`` is not an aggregate, whatever it serves.
@@ -8215,7 +8216,7 @@ async def _read_aggregate_versions(
 @pytest.mark.asyncio
 async def test_repeat_visit_writes_no_aggregate_clock(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Aggregates already on their release's clock are not rewritten.
@@ -8265,7 +8266,7 @@ async def test_repeat_visit_writes_no_aggregate_clock(
 @pytest.mark.asyncio
 async def test_drifted_aggregate_clock_is_restamped_without_the_backfill(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -8322,7 +8323,7 @@ async def test_drifted_aggregate_clock_is_restamped_without_the_backfill(
 @pytest.mark.asyncio
 async def test_native_repoint_leaves_the_imported_build_and_aggregates(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The build and aggregates stamped with a release stand down with it.
@@ -8412,7 +8413,7 @@ async def test_native_repoint_leaves_the_imported_build_and_aggregates(
 @pytest.mark.asyncio
 async def test_aggregate_on_a_shared_build_keeps_the_earliest_release_date(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Two releases converged onto one build do not fight over ``15.2``.
@@ -8542,7 +8543,7 @@ async def _seed_native_release_build(
 @pytest.mark.asyncio
 async def test_sync_aggregate_rereads_pointer_under_edition_lock(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A native repoint landing before the lock is granted is not undone.
@@ -8661,7 +8662,7 @@ def _github_api_calls(mock_github: GitHubMock) -> list[httpx.Request]:
     The router also serves LTD and discovery, so the GitHub calls are
     picked out by host.
     """
-    github_host = httpx.URL(GITHUB_API_BASE_URL).host
+    github_host = httpx2.URL(GITHUB_API_BASE_URL).host
     return [
         call.request
         for call in mock_github.router.calls
@@ -8713,7 +8714,7 @@ def _record_installation_on_create(
 @pytest.mark.asyncio
 async def test_proactive_ref_deleted_tombstones_and_skips_sync_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -8829,7 +8830,7 @@ async def test_proactive_ref_deleted_tombstones_and_skips_sync_edition(
 @pytest.mark.asyncio
 async def test_proactive_draft_inactivity_tombstones_and_skips(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -8914,7 +8915,7 @@ async def test_proactive_draft_inactivity_tombstones_and_skips(
 @pytest.mark.asyncio
 async def test_proactive_draft_inactivity_exempts_version_slugged_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -9012,7 +9013,7 @@ async def test_proactive_draft_inactivity_exempts_version_slugged_edition(
 @pytest.mark.asyncio
 async def test_proactive_keep_proceeds_through_sync_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -9105,7 +9106,7 @@ async def test_proactive_keep_proceeds_through_sync_edition(
 @pytest.mark.asyncio
 async def test_proactive_build_history_orphan_never_fires(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -9179,7 +9180,7 @@ async def test_proactive_build_history_orphan_never_fires(
 @pytest.mark.asyncio
 async def test_proactive_fetch_failure_disables_ref_deleted_only(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -9270,7 +9271,7 @@ async def test_proactive_fetch_failure_disables_ref_deleted_only(
 @pytest.mark.asyncio
 async def test_proactive_no_binding_skips_fetch_and_syncs(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -9366,7 +9367,7 @@ async def test_proactive_no_binding_skips_fetch_and_syncs(
 @pytest.mark.asyncio
 async def test_proactive_no_installation_skips_fetch_and_syncs(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -9494,7 +9495,7 @@ def _seed_empty_github_repository(router: respx.Router) -> respx.Route:
 @pytest.mark.asyncio
 async def test_proactive_empty_repository_skips_quietly_and_syncs(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -9588,7 +9589,7 @@ async def test_proactive_empty_repository_skips_quietly_and_syncs(
 @pytest.mark.asyncio
 async def test_proactive_fetch_resumes_once_the_installation_is_recorded(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -9653,7 +9654,7 @@ async def test_proactive_fetch_resumes_once_the_installation_is_recorded(
 @pytest.mark.asyncio
 async def test_proactive_ref_set_fetched_once_per_sync_project(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -9811,7 +9812,7 @@ async def _read_main_edition(
 @pytest.mark.asyncio
 async def test_sync_edition_keeps_main_on_the_default_branch_after_a_rename(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A gone LTD ``master`` does not revert a converged ``__main``.
@@ -9848,7 +9849,7 @@ async def test_sync_edition_keeps_main_on_the_default_branch_after_a_rename(
 @pytest.mark.asyncio
 async def test_sync_edition_annotates_what_ltd_tracks_after_a_rename(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """``annotations.ltd_tracked_refs`` keeps recording LTD's own ref.
@@ -9891,7 +9892,7 @@ async def test_sync_edition_annotates_what_ltd_tracks_after_a_rename(
 @pytest.mark.asyncio
 async def test_sync_edition_without_live_refs_keeps_ltd_tracking(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """No live ref set is no evidence ``master`` is gone.
@@ -9952,7 +9953,7 @@ async def _rewrite_main_elsewhere(
 @pytest.mark.asyncio
 async def test_sync_edition_keeps_a_converged_main_on_the_default_branch(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     live_refs: frozenset[str] | None,
 ) -> None:
@@ -10018,7 +10019,7 @@ async def test_sync_edition_keeps_a_converged_main_on_the_default_branch(
 async def test_sync_edition_logs_the_source_of_the_tracking_it_writes(
     *,
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     live_refs: frozenset[str],
     source: TrackingDerivationSource,
@@ -10112,7 +10113,7 @@ async def _seed_main_draft(
 @pytest.mark.asyncio
 async def test_sync_edition_moving_main_retires_the_duplicate_draft(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Keeper-sync's own move onto the default branch retires the draft.
@@ -10202,7 +10203,7 @@ def _trace_tracking_writes(
 @pytest.mark.asyncio
 async def test_sync_edition_writes_main_tracking_under_its_lock(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -10258,7 +10259,7 @@ async def test_sync_edition_writes_main_tracking_under_its_lock(
 @pytest.mark.asyncio
 async def test_sync_edition_respects_a_rewrite_landing_while_it_waits(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The tracking is re-derived from ``__main`` as the lock finds it.
@@ -10316,7 +10317,7 @@ async def test_sync_edition_respects_a_rewrite_landing_while_it_waits(
 @pytest.mark.asyncio
 async def test_sync_edition_leaves_matching_main_tracking_unwritten(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -10370,7 +10371,7 @@ async def test_sync_edition_leaves_matching_main_tracking_unwritten(
 def _build_ref_aware_service(
     *,
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_github: GitHubMock,
 ) -> KeeperSyncService:
     """Build a service wired with the GitHub ref-fetch collaborators.
@@ -10409,7 +10410,7 @@ def _build_ref_aware_service(
 @pytest.mark.asyncio
 async def test_sync_project_converges_main_with_one_ref_fetch(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
     lifecycle_rules: LifecycleRuleSet | None,
@@ -10457,7 +10458,7 @@ async def test_sync_project_converges_main_with_one_ref_fetch(
 @pytest.mark.asyncio
 async def test_sync_project_keeps_ltd_main_tracking_on_an_empty_repository(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -10491,7 +10492,7 @@ async def test_sync_project_keeps_ltd_main_tracking_on_an_empty_repository(
 @pytest.mark.asyncio
 async def test_sync_project_skips_ref_fetch_before_default_branch_is_known(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -10529,7 +10530,7 @@ async def test_sync_project_skips_ref_fetch_before_default_branch_is_known(
 @pytest.mark.asyncio
 async def test_sync_edition_isolates_aggregate_backfill_failure(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -10638,7 +10639,7 @@ async def _manifest_hash_of(source: _FakeLtdSource, *, prefix: str) -> str:
 @pytest.mark.asyncio
 async def test_denied_build_prefix_recovers_from_edition_prefix(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An ``AccessDenied`` build prefix syncs from ``<product>/v/<slug>/``.
@@ -10728,7 +10729,7 @@ async def test_denied_build_prefix_recovers_from_edition_prefix(
 @pytest.mark.asyncio
 async def test_readable_build_prefix_never_consults_edition_prefix(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A readable build prefix is the only prefix a sync touches.
@@ -10799,7 +10800,7 @@ async def test_readable_build_prefix_never_consults_edition_prefix(
 @pytest.mark.asyncio
 async def test_empty_build_prefix_does_not_trigger_edition_fallback(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An empty build prefix is not a denial, so no fallback fires.
@@ -10856,7 +10857,7 @@ async def test_empty_build_prefix_does_not_trigger_edition_fallback(
 @pytest.mark.asyncio
 async def test_main_edition_denial_does_not_try_the_edition_prefix(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """LTD serves the default edition from the product root, not ``v/``.
@@ -10900,7 +10901,7 @@ async def test_main_edition_denial_does_not_try_the_edition_prefix(
 @pytest.mark.asyncio
 async def test_denied_build_prefix_with_empty_edition_prefix_still_fails(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An empty edition prefix is not a recovery; the denial stands.
@@ -10957,7 +10958,7 @@ async def test_denied_build_prefix_with_empty_edition_prefix_still_fails(
 @pytest.mark.asyncio
 async def test_denied_build_prefix_with_cache_only_edition_prefix_fails(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An edition prefix holding only build caches recovers nothing.
@@ -11052,7 +11053,7 @@ def _seed_republish_race(
 @pytest.mark.asyncio
 async def test_republish_between_hash_and_copy_clears_the_rebuilt_marker(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A mutated source prefix must not leave a converged-looking state.
@@ -11130,7 +11131,7 @@ async def test_republish_between_hash_and_copy_clears_the_rebuilt_marker(
 @pytest.mark.asyncio
 async def test_republished_prefix_reconverges_on_the_next_sync(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The retracted marker is what makes the following poll finish.
@@ -11213,7 +11214,7 @@ async def test_republished_prefix_reconverges_on_the_next_sync(
 @pytest.mark.asyncio
 async def test_republished_prefix_without_a_rebuilt_date_reconverges(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A retracted marker outranks LTD reporting no rebuild timestamp.
@@ -11310,7 +11311,7 @@ async def test_republished_prefix_without_a_rebuilt_date_reconverges(
 async def test_finalize_synced_build_does_not_deadlock_with_delete(
     db_session: AsyncSession,
     db_session_factory: async_sessionmaker[AsyncSession],
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A synced-build finalize and a project DELETE serialize.
@@ -11510,14 +11511,14 @@ def _ltd_paths_called(router: respx.Router) -> list[str]:
     return [
         call.request.url.path
         for call in router.calls
-        if call.request.url.host == httpx.URL(LTD_BASE).host
+        if call.request.url.host == httpx2.URL(LTD_BASE).host
     ]
 
 
 @pytest.mark.asyncio
 async def test_sync_project_slice_stops_between_editions_at_deadline(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The slice budget ends the walk between editions, never mid-copy.
@@ -11564,7 +11565,7 @@ async def test_sync_project_slice_stops_between_editions_at_deadline(
 @pytest.mark.asyncio
 async def test_sync_project_slice_visits_main_first(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A sliced sync visits ``main`` first, whatever LTD's order.
@@ -11606,7 +11607,7 @@ async def test_sync_project_slice_visits_main_first(
 @pytest.mark.asyncio
 async def test_sync_project_unbudgeted_walks_in_ltd_order(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Without a budget the walk keeps LTD's order and reports it all.
@@ -11641,7 +11642,7 @@ async def test_sync_project_unbudgeted_walks_in_ltd_order(
 @pytest.mark.asyncio
 async def test_sync_project_cursor_skips_without_contacting_ltd(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A resumed slice skips the visited editions without an LTD call.
@@ -11689,7 +11690,7 @@ async def test_sync_project_cursor_skips_without_contacting_ltd(
 @pytest.mark.asyncio
 async def test_sync_project_cursor_on_main_resumes_with_every_other_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A slice that stopped after ``main`` hands on the whole rest.
@@ -11743,7 +11744,7 @@ async def test_sync_project_cursor_on_main_resumes_with_every_other_edition(
 @pytest.mark.asyncio
 async def test_sync_project_missing_cursor_walks_from_the_top(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A cursor LTD no longer lists restarts the walk from the top.
@@ -11785,7 +11786,7 @@ async def test_sync_project_missing_cursor_walks_from_the_top(
 @pytest.mark.asyncio
 async def test_sync_project_slice_with_no_progress_beyond_cursor(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A slice out of budget before its first edition reports no progress.
@@ -11826,7 +11827,7 @@ async def test_sync_project_slice_with_no_progress_beyond_cursor(
 @pytest.mark.asyncio
 async def test_sync_project_cursor_visits_a_never_synced_main_first(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """With no ``main`` state row the cursor is placed in LTD's order.
@@ -11866,7 +11867,7 @@ async def test_sync_project_cursor_visits_a_never_synced_main_first(
 @pytest.mark.asyncio
 async def test_sync_project_reports_live_slice_progress(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The caller's ``SliceProgress`` follows the walk while it runs.
@@ -12008,7 +12009,7 @@ class _ReviewScenario:
 
 async def _start_review_scenario(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
     *,
@@ -12107,7 +12108,7 @@ def _review_logs(
 @pytest.mark.asyncio
 async def test_lifecycle_preemptive_tombstone_cleared_by_in_window_rebuild(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -12191,7 +12192,7 @@ async def test_lifecycle_preemptive_tombstone_cleared_by_in_window_rebuild(
 @pytest.mark.asyncio
 async def test_rebuild_with_ref_still_deleted_keeps_tombstone(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -12273,7 +12274,7 @@ async def test_rebuild_with_ref_still_deleted_keeps_tombstone(
 @pytest.mark.asyncio
 async def test_rebuild_still_past_inactivity_keeps_tombstone(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -12319,7 +12320,7 @@ async def test_rebuild_still_past_inactivity_keeps_tombstone(
 @pytest.mark.asyncio
 async def test_unjudged_lifecycle_tombstone_ages_from_the_visit(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -12380,7 +12381,7 @@ async def test_unjudged_lifecycle_tombstone_ages_from_the_visit(
 @pytest.mark.asyncio
 async def test_live_refs_fetch_failure_keeps_lifecycle_tombstone(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -12455,7 +12456,7 @@ async def test_live_refs_fetch_failure_keeps_lifecycle_tombstone(
 @pytest.mark.asyncio
 async def test_rebuild_of_retired_main_duplicate_keeps_tombstone(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -12541,7 +12542,7 @@ async def test_rebuild_of_retired_main_duplicate_keeps_tombstone(
 @pytest.mark.asyncio
 async def test_ref_deleted_tombstone_cleared_without_github_binding(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:
@@ -12635,7 +12636,7 @@ async def _soft_delete_synced_draft(
 @pytest.mark.asyncio
 async def test_sync_revives_soft_deleted_edition_without_tombstone(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """``_ensure_edition`` revives a reaped row instead of crashing.
@@ -12676,7 +12677,7 @@ async def test_sync_revives_soft_deleted_edition_without_tombstone(
 @pytest.mark.asyncio
 async def test_sync_skips_slug_reserved_by_manual_delete(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A slug an operator's delete reserves is skipped with a warning.
@@ -12774,7 +12775,7 @@ class _ReservedSlugScenario:
 
 async def _start_reserved_slug_scenario(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     *,
     org_slug: str,
@@ -12815,7 +12816,7 @@ async def _start_reserved_slug_scenario(
 @pytest.mark.asyncio
 async def test_sync_tombstones_state_row_of_slug_reserved_by_manual_delete(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """A visit vetoed by a reserved slug records the veto on its state row.
@@ -12855,7 +12856,7 @@ async def test_sync_tombstones_state_row_of_slug_reserved_by_manual_delete(
 @pytest.mark.asyncio
 async def test_sync_warns_about_reserved_slug_once(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """Only the visit that records the veto warns about the reserved slug.
@@ -12927,7 +12928,7 @@ def _recreate_ltd_draft(mock_discovery: respx.Router, *, ltd_id: int) -> None:
 
 async def _sync_recreated_draft_after_manual_delete(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     *,
     org_slug: str,
@@ -12971,7 +12972,7 @@ async def _sync_recreated_draft_after_manual_delete(
 @pytest.mark.asyncio
 async def test_sync_tombstones_unseen_ltd_edition_of_reserved_slug(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """An LTD edition no visit has recorded gains a veto row of its own.
@@ -13003,7 +13004,7 @@ async def test_sync_tombstones_unseen_ltd_edition_of_reserved_slug(
 @pytest.mark.asyncio
 async def test_reserved_slug_veto_lists_under_the_deleted_edition(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
 ) -> None:
     """The admin tombstones listing names the edition that reserves the slug.
@@ -13078,7 +13079,7 @@ async def _seed_manually_deleted_native_draft(
 @pytest.mark.asyncio
 async def test_cleared_preemptive_tombstone_on_reserved_slug_turns_manual(
     db_session: AsyncSession,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_discovery: respx.Router,
     mock_github: GitHubMock,
 ) -> None:

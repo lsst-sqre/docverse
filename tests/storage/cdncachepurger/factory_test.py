@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
 import structlog
 
@@ -13,10 +13,10 @@ from docverse_server.storage.cdncachepurger import (
 )
 
 
-def _make_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        transport=httpx.MockTransport(
-            lambda _request: httpx.Response(200, json={})
+def _make_client() -> httpx2.AsyncClient:
+    return httpx2.AsyncClient(
+        transport=httpx2.MockTransport(
+            lambda _request: httpx2.Response(200, json={})
         )
     )
 

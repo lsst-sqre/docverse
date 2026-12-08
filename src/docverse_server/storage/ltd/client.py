@@ -1,6 +1,6 @@
 """HTTP client for the legacy LTD Keeper v1 API.
 
-A thin async wrapper over an :class:`httpx.AsyncClient` (in the worker,
+A thin async wrapper over an :class:`httpx2.AsyncClient` (in the worker,
 the connection-capped LTD client from
 ``docverse_server.worker.main.create_ltd_http_client``; elsewhere, the
 process's shared client) that translates the API's resource URLs into
@@ -17,7 +17,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any, override
 
-import httpx
+import httpx2
 import structlog
 from safir.slack.sentry import SentryEventInfo
 
@@ -198,12 +198,12 @@ class LtdProductsError(LtdClientError):
 
 
 class LtdClient:
-    """LTD Keeper v1 API client over a caller-owned ``httpx.AsyncClient``."""
+    """LTD Keeper v1 API client over a caller-owned ``httpx2.AsyncClient``."""
 
     def __init__(
         self,
         *,
-        http_client: httpx.AsyncClient,
+        http_client: httpx2.AsyncClient,
         base_url: str,
         logger: structlog.stdlib.BoundLogger,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
@@ -340,7 +340,7 @@ class LtdClient:
                 base_backoff_seconds=self._base_backoff_seconds,
                 max_backoff_seconds=self._max_backoff_seconds,
             )
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
             raise LtdClientError(
                 url=url,
                 method="GET",
@@ -348,7 +348,7 @@ class LtdClient:
             ) from exc
 
         response = outcome.response
-        if response.status_code == httpx.codes.NOT_FOUND:
+        if response.status_code == httpx2.codes.NOT_FOUND:
             raise LtdNotFoundError(
                 url=url,
                 method="GET",

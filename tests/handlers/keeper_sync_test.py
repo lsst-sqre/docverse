@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 
 from docverse.models import OrgRole
 from tests.conftest import seed_member, seed_org_with_admin

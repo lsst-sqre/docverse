@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from time import monotonic
 from typing import Any
 
-import httpx
+import httpx2
 import structlog
 
 __all__ = [
@@ -95,10 +95,10 @@ RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 #: established, it died mid-exchange, the peer went away mid-response,
 #: or the exchange timed out.
 #:
-#: Two base classes do the work. ``httpx.TimeoutException`` is the
+#: Two base classes do the work. ``httpx2.TimeoutException`` is the
 #: parent of ``ReadTimeout`` and its connect/write/pool siblings, so
 #: naming it covers every timeout flavour without listing four
-#: subclasses. ``httpx.NetworkError`` is the parent of ``ConnectError``
+#: subclasses. ``httpx2.NetworkError`` is the parent of ``ConnectError``
 #: *and* of ``ReadError``/``WriteError``/``CloseError`` — the latter two
 #: matter because a connection reset while a large PUT body is being
 #: sent or its response read surfaces as ``WriteError``/``ReadError``,
@@ -106,14 +106,14 @@ RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 #: connections" R2 hands us during a bulk copy, so leaving them out
 #: would mean the upload retry never fired for its main use case.
 #:
-#: Deliberately narrower than ``httpx.TransportError``: that also
+#: Deliberately narrower than ``httpx2.TransportError``: that also
 #: catches ``LocalProtocolError`` and ``UnsupportedProtocol``, which are
 #: bugs on our side of the wire and must fail loudly on the first
 #: attempt rather than burn a retry budget.
-RETRYABLE_TRANSPORT_ERRORS: tuple[type[httpx.HTTPError], ...] = (
-    httpx.TimeoutException,
-    httpx.NetworkError,
-    httpx.RemoteProtocolError,
+RETRYABLE_TRANSPORT_ERRORS: tuple[type[httpx2.HTTPError], ...] = (
+    httpx2.TimeoutException,
+    httpx2.NetworkError,
+    httpx2.RemoteProtocolError,
 )
 
 
@@ -147,7 +147,7 @@ def backoff_for_attempt(
 
 
 def backoff_for_response(
-    response: httpx.Response,
+    response: httpx2.Response,
     attempt: int,
     *,
     base_backoff_seconds: float,
@@ -225,7 +225,7 @@ class RetryOutcome:
     counted the attempts is gone.
     """
 
-    response: httpx.Response
+    response: httpx2.Response
     """The last response received, successful or not."""
 
     attempts: int
@@ -251,7 +251,7 @@ def retry_budget_exhausted(exc: BaseException) -> bool:
     ``raise_for_status`` on the `RetryOutcome` it returned: ``True`` when
     the failure is one the loop retries — a
     `RETRYABLE_TRANSPORT_ERRORS` transport failure, or an
-    ``httpx.HTTPStatusError`` for one of `RETRYABLE_STATUS_CODES` —
+    ``httpx2.HTTPStatusError`` for one of `RETRYABLE_STATUS_CODES` —
     because the loop only lets either out once every attempt is spent.
     Anything else (a ``403``, an unfollowed redirect, a local protocol
     bug, an error that never came from the loop) fails the same way on
@@ -274,13 +274,13 @@ def retry_budget_exhausted(exc: BaseException) -> bool:
     if isinstance(exc, RETRYABLE_TRANSPORT_ERRORS):
         return True
     return (
-        isinstance(exc, httpx.HTTPStatusError)
+        isinstance(exc, httpx2.HTTPStatusError)
         and exc.response.status_code in RETRYABLE_STATUS_CODES
     )
 
 
 async def retry_request(
-    send: Callable[[], Awaitable[httpx.Response]],
+    send: Callable[[], Awaitable[httpx2.Response]],
     *,
     operation: str,
     logger: structlog.stdlib.BoundLogger,
@@ -288,7 +288,7 @@ async def retry_request(
     base_backoff_seconds: float = DEFAULT_BASE_BACKOFF_SECONDS,
     max_backoff_seconds: float = MAX_BACKOFF_SECONDS,
     retry_log_context: (
-        Callable[[httpx.Response], Mapping[str, Any]] | None
+        Callable[[httpx2.Response], Mapping[str, Any]] | None
     ) = None,
 ) -> RetryOutcome:
     """Issue a request, retrying transient failures with backoff.
@@ -304,7 +304,7 @@ async def retry_request(
     to translate into ``raise_for_status``, a typed purge error, or an
     ``LtdClientError``. A transport failure that outlasts the budget is
     re-raised as itself so the caller's own exception keeps the real
-    ``httpx`` error as its ``__cause__``.
+    ``httpx2`` error as its ``__cause__``.
 
     Parameters
     ----------
@@ -323,7 +323,7 @@ async def retry_request(
         context (object key, hostname, edition slug) onto it first —
         this function adds only the attempt, delay and failure fields.
         The transport-failure warning logs the exception's ``repr``
-        rather than its ``str``, because ``str(httpx.ConnectTimeout())``
+        rather than its ``str``, because ``str(httpx2.ConnectTimeout())``
         is the empty string, and says how many seconds have passed since
         the first attempt so a long outage is visible before the budget
         runs out.
@@ -355,7 +355,7 @@ async def retry_request(
 
     Raises
     ------
-    httpx.TransportError
+    httpx2.TransportError
         If the transport fails in a way no retry can fix (a bug or
         misconfiguration on our side, see `RETRYABLE_TRANSPORT_ERRORS`),
         which happens on the first attempt, or if a retryable transport

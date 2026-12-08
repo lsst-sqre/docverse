@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-import httpx
+import httpx2
 import structlog
 from pydantic import SecretStr
 from safir.github import GitHubAppClientFactory
@@ -48,7 +48,7 @@ async def validate_github_app(
     app_id: int | None,
     private_key: SecretStr | None,
     app_name: str,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     logger: structlog.stdlib.BoundLogger,
 ) -> str | None:
     """Validate GitHub App credentials and update ``state`` on failure.
@@ -91,7 +91,7 @@ async def validate_github_app(
         # Validator must not crash the service. Known failure types
         # are ``jwt.exceptions.InvalidKeyError`` (PEM parse) and
         # ``gidgethub.GitHubException`` (non-2xx response), but
-        # underlying ``httpx`` errors and any future safir/pyjwt
+        # underlying ``httpx2`` errors and any future safir/pyjwt
         # update can surface different types — narrowing the catch
         # would trade a clear behaviour for a brittle list.
         logger.error(  # noqa: TRY400

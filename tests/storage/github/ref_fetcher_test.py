@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import httpx
+import httpx2
 import pytest
 import respx
 import structlog
@@ -79,7 +80,7 @@ async def test_fetch_returns_branches_and_tags(
         tags=["v1.0.0", "v1.1.0"],
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         refs = await fetcher.fetch(
             owner="acme",
@@ -109,7 +110,7 @@ async def test_empty_repo_returns_empty_set(
     """An empty repo (no branches, no tags) returns an empty refset."""
     _seed_refs(mock_github.router, branches=[], tags=[])
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         refs = await fetcher.fetch(
             owner="acme",
@@ -141,7 +142,7 @@ async def test_ref_names_with_slashes_round_trip(
         tags=["v1.0.0", "releases/2024/01"],
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         refs = await fetcher.fetch(
             owner="acme",
@@ -190,7 +191,7 @@ async def test_paginates_branches_across_multiple_pages(
         return_value=httpx.Response(200, json=[])
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         refs = await fetcher.fetch(
             owner="acme",
@@ -230,7 +231,7 @@ async def test_paginates_tags_across_multiple_pages(
         ),
     ]
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         refs = await fetcher.fetch(
             owner="acme",
@@ -254,7 +255,7 @@ async def test_authenticated_404_raises_repository_not_accessible(
         return_value=httpx.Response(200, json=[])
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with pytest.raises(RepositoryNotAccessibleError) as exc_info:
             await fetcher.fetch(
@@ -280,7 +281,7 @@ async def test_anonymous_404_raises_repository_not_accessible(
         return_value=httpx.Response(200, json=[])
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with pytest.raises(RepositoryNotAccessibleError):
             await fetcher.fetch(
@@ -308,7 +309,7 @@ async def test_409_raises_empty_repository_without_a_warning(
             )
         )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with (
             capture_logs() as captured,
@@ -337,7 +338,7 @@ async def test_5xx_raises_repository_ref_fetch_error(
         return_value=httpx.Response(200, json=[])
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with pytest.raises(RepositoryRefFetchError) as exc_info:
             await fetcher.fetch(
@@ -372,7 +373,7 @@ async def test_rate_limit_raises_repository_ref_fetch_error(
         return_value=httpx.Response(200, json=[])
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with pytest.raises(RepositoryRefFetchError):
             await fetcher.fetch(
@@ -387,12 +388,12 @@ async def test_rate_limit_raises_repository_ref_fetch_error(
 async def test_network_error_raises_repository_ref_fetch_error(
     mock_github: GitHubMock,
 ) -> None:
-    """An ``httpx.HTTPError`` from the network surfaces as typed."""
+    """An ``httpx2.HTTPError`` from the network surfaces as typed."""
     mock_github.router.get(_heads_url("acme", "docs")).mock(
-        side_effect=httpx.ConnectError("connection refused")
+        side_effect=httpx2.ConnectError("connection refused")
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with pytest.raises(RepositoryRefFetchError):
             await fetcher.fetch(
@@ -416,7 +417,7 @@ async def test_authenticated_path_sends_authorization_header(
     """
     _seed_refs(mock_github.router, branches=["main"], tags=[])
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         assert "authorization" not in http_client.headers
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         await fetcher.fetch(
@@ -446,7 +447,7 @@ async def test_anonymous_path_omits_authorization_header(
     """``auth=None`` issues unauthenticated requests against api.github.com."""
     _seed_refs(mock_github.router, branches=["main"], tags=[])
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         await fetcher.fetch(
             owner="acme",
@@ -481,7 +482,7 @@ async def test_fetch_default_branch_returns_the_default_branch(
     """
     mock_github.seed_repo("acme", "docs", default_branch="master")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         default_branch = await fetcher.fetch_default_branch(
             owner="acme",
@@ -507,7 +508,7 @@ async def test_fetch_default_branch_anonymous_path_omits_authorization(
     """``auth=None`` reads a public repository's default branch anonymously."""
     mock_github.seed_repo("acme", "public", default_branch="main")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         default_branch = await fetcher.fetch_default_branch(
             owner="acme", repo="public", logger=_logger()
@@ -531,7 +532,7 @@ async def test_fetch_default_branch_404_raises_repository_not_accessible(
         return_value=httpx.Response(404, json={"message": "Not Found"})
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with pytest.raises(RepositoryNotAccessibleError) as exc_info:
             await fetcher.fetch_default_branch(
@@ -561,7 +562,7 @@ async def test_fetch_default_branch_failure_raises_ref_fetch_error(
         return_value=response
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with pytest.raises(RepositoryRefFetchError) as exc_info:
             await fetcher.fetch_default_branch(
@@ -580,10 +581,10 @@ async def test_fetch_default_branch_network_error_raises_ref_fetch_error(
 ) -> None:
     """A transport error on ``GET /repos`` surfaces as typed."""
     mock_github.router.get(_repo_url("acme", "docs")).mock(
-        side_effect=httpx.ConnectError("connection refused")
+        side_effect=httpx2.ConnectError("connection refused")
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with pytest.raises(RepositoryRefFetchError):
             await fetcher.fetch_default_branch(
@@ -605,7 +606,7 @@ async def test_fetch_default_branch_409_stays_a_ref_fetch_error(
         return_value=httpx.Response(409, json={"message": "Conflict"})
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         fetcher = GitHubRefSetFetcher(http_client=http_client)
         with pytest.raises(RepositoryRefFetchError):
             await fetcher.fetch_default_branch(

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from structlog.testing import capture_logs
@@ -18,13 +18,13 @@ from docverse_server.storage.cdncachepurger import (
 
 
 def _make_purger(
-    handler: httpx.MockTransport,
+    handler: httpx2.MockTransport,
     *,
     zone_id: str = "zone-123",
     api_token: str = "token-789",
     max_attempts: int = 4,
-) -> tuple[CloudflareCachePurger, httpx.AsyncClient]:
-    client = httpx.AsyncClient(transport=handler)
+) -> tuple[CloudflareCachePurger, httpx2.AsyncClient]:
+    client = httpx2.AsyncClient(transport=handler)
     purger = CloudflareCachePurger(
         zone_id=zone_id,
         api_token=api_token,
@@ -53,13 +53,13 @@ def _record_sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 @pytest.mark.asyncio
 async def test_purge_hostname_posts_to_zone_purge_endpoint() -> None:
-    seen: dict[str, httpx.Request] = {}
+    seen: dict[str, httpx2.Request] = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen["request"] = request
-        return httpx.Response(200, json={"success": True})
+        return httpx2.Response(200, json={"success": True})
 
-    purger, client = _make_purger(httpx.MockTransport(handler))
+    purger, client = _make_purger(httpx2.MockTransport(handler))
     async with client, purger as p:
         await p.purge_hostname("myproject.example.org")
 
@@ -78,12 +78,12 @@ async def test_purge_hostname_retries_429_then_succeeds() -> None:
     statuses = [429, 429, 200]
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
         status = statuses[len(attempts) - 1]
         if status == 200:
-            return httpx.Response(200, json={"success": True})
-        return httpx.Response(
+            return httpx2.Response(200, json={"success": True})
+        return httpx2.Response(
             status,
             json={
                 "success": False,
@@ -93,7 +93,7 @@ async def test_purge_hostname_retries_429_then_succeeds() -> None:
             },
         )
 
-    purger, client = _make_purger(httpx.MockTransport(handler))
+    purger, client = _make_purger(httpx2.MockTransport(handler))
     async with client, purger as p:
         await p.purge_hostname("myproject.example.org")
 
@@ -105,9 +105,9 @@ async def test_purge_hostname_exhausts_retries_on_persistent_429() -> None:
     """A never-clearing 429 stops at the attempt budget and reports 1134."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(
+        return httpx2.Response(
             429,
             json={
                 "success": False,
@@ -122,7 +122,7 @@ async def test_purge_hostname_exhausts_retries_on_persistent_429() -> None:
 
     with capture_logs() as logs:
         purger, client = _make_purger(
-            httpx.MockTransport(handler), max_attempts=3
+            httpx2.MockTransport(handler), max_attempts=3
         )
         async with client, purger as p:
             with pytest.raises(CloudflareCachePurgeError) as excinfo:
@@ -149,14 +149,14 @@ async def test_purge_hostname_raises_on_redirect_response() -> None:
     """
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(
+        return httpx2.Response(
             302, headers={"Location": "https://login.example.com/"}
         )
 
     with capture_logs() as logs:
-        purger, client = _make_purger(httpx.MockTransport(handler))
+        purger, client = _make_purger(httpx2.MockTransport(handler))
         async with client, purger as p:
             with pytest.raises(CloudflareCachePurgeError) as excinfo:
                 await p.purge_hostname("myproject.example.org")
@@ -175,13 +175,13 @@ async def test_purge_hostname_retries_connect_error_then_succeeds() -> None:
     """A transient transport failure is retried, not given up on."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
         if len(attempts) == 1:
-            raise httpx.ConnectError("connection refused", request=request)
-        return httpx.Response(200, json={"success": True})
+            raise httpx2.ConnectError("connection refused", request=request)
+        return httpx2.Response(200, json={"success": True})
 
-    purger, client = _make_purger(httpx.MockTransport(handler))
+    purger, client = _make_purger(httpx2.MockTransport(handler))
     async with client, purger as p:
         await p.purge_hostname("myproject.example.org")
 
@@ -194,17 +194,17 @@ async def test_purge_hostname_reports_exhausted_transport_failures() -> None:
 
     The caller catches `CloudflareCachePurgeError` to report a stale
     edge to Sentry, so a transport failure has to arrive as that type
-    rather than as a bare ``httpx`` error.
+    rather than as a bare ``httpx2`` error.
     """
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        raise httpx.ConnectError("connection refused", request=request)
+        raise httpx2.ConnectError("connection refused", request=request)
 
     with capture_logs() as logs:
         purger, client = _make_purger(
-            httpx.MockTransport(handler), max_attempts=3
+            httpx2.MockTransport(handler), max_attempts=3
         )
         async with client, purger as p:
             with pytest.raises(CloudflareCachePurgeError) as excinfo:
@@ -213,7 +213,7 @@ async def test_purge_hostname_reports_exhausted_transport_failures() -> None:
     assert attempts == [1, 2, 3]
     assert excinfo.value.status_code is None
     assert excinfo.value.attempts == 3
-    assert isinstance(excinfo.value.__cause__, httpx.ConnectError)
+    assert isinstance(excinfo.value.__cause__, httpx2.ConnectError)
 
     errors = [entry for entry in logs if entry["log_level"] == "error"]
     assert len(errors) == 1
@@ -226,13 +226,13 @@ async def test_purge_hostname_does_not_retry_local_protocol_error() -> None:
     """A bug on our side of the wire fails without burning the budget."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        raise httpx.LocalProtocolError("malformed request")
+        raise httpx2.LocalProtocolError("malformed request")
 
-    purger, client = _make_purger(httpx.MockTransport(handler))
+    purger, client = _make_purger(httpx2.MockTransport(handler))
     async with client, purger as p:
-        with pytest.raises(httpx.LocalProtocolError):
+        with pytest.raises(httpx2.LocalProtocolError):
             await p.purge_hostname("myproject.example.org")
 
     assert attempts == [1]
@@ -240,10 +240,10 @@ async def test_purge_hostname_does_not_retry_local_protocol_error() -> None:
 
 @pytest.mark.asyncio
 async def test_purge_hostname_raises_on_4xx() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(403, json={"errors": ["forbidden"]})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(403, json={"errors": ["forbidden"]})
 
-    purger, client = _make_purger(httpx.MockTransport(handler))
+    purger, client = _make_purger(httpx2.MockTransport(handler))
     async with client, purger as p:
         with pytest.raises(CloudflareCachePurgeError):
             await p.purge_hostname("myproject.example.org")
@@ -256,14 +256,14 @@ async def test_purge_hostname_honours_numeric_retry_after(
     """A numeric ``Retry-After`` wins over the computed backoff."""
     delays = _record_sleeps(monkeypatch)
     responses = [
-        httpx.Response(429, headers={"Retry-After": "7"}),
-        httpx.Response(200, json={"success": True}),
+        httpx2.Response(429, headers={"Retry-After": "7"}),
+        httpx2.Response(200, json={"success": True}),
     ]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         return responses.pop(0)
 
-    purger, client = _make_purger(httpx.MockTransport(handler))
+    purger, client = _make_purger(httpx2.MockTransport(handler))
     async with client, purger as p:
         await p.purge_hostname("myproject.example.org")
 
@@ -283,14 +283,14 @@ async def test_purge_hostname_caps_long_retry_after(
     """
     delays = _record_sleeps(monkeypatch)
     responses = [
-        httpx.Response(429, headers={"Retry-After": "300"}),
-        httpx.Response(200, json={"success": True}),
+        httpx2.Response(429, headers={"Retry-After": "300"}),
+        httpx2.Response(200, json={"success": True}),
     ]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         return responses.pop(0)
 
-    purger, client = _make_purger(httpx.MockTransport(handler))
+    purger, client = _make_purger(httpx2.MockTransport(handler))
     async with client, purger as p:
         await p.purge_hostname("myproject.example.org")
 
@@ -304,17 +304,17 @@ async def test_purge_hostname_warns_on_non_numeric_retry_after(
     """A non-numeric ``Retry-After`` warns and falls back to backoff."""
     delays = _record_sleeps(monkeypatch)
     responses = [
-        httpx.Response(
+        httpx2.Response(
             429, headers={"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}
         ),
-        httpx.Response(200, json={"success": True}),
+        httpx2.Response(200, json={"success": True}),
     ]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         return responses.pop(0)
 
     with capture_logs() as logs:
-        purger, client = _make_purger(httpx.MockTransport(handler))
+        purger, client = _make_purger(httpx2.MockTransport(handler))
         async with client, purger as p:
             await p.purge_hostname("myproject.example.org")
 
@@ -335,9 +335,9 @@ async def test_purge_hostname_does_not_retry_non_retryable_status() -> None:
     """A 403 fails on the first attempt — a retry cannot fix a bad token."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(
+        return httpx2.Response(
             403,
             json={
                 "success": False,
@@ -345,7 +345,7 @@ async def test_purge_hostname_does_not_retry_non_retryable_status() -> None:
             },
         )
 
-    purger, client = _make_purger(httpx.MockTransport(handler))
+    purger, client = _make_purger(httpx2.MockTransport(handler))
     async with client, purger as p:
         with pytest.raises(CloudflareCachePurgeError) as excinfo:
             await p.purge_hostname("myproject.example.org")
@@ -357,10 +357,10 @@ async def test_purge_hostname_does_not_retry_non_retryable_status() -> None:
 
 @pytest.mark.asyncio
 async def test_purge_hostname_raises_on_5xx() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, json={"errors": ["boom"]})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(500, json={"errors": ["boom"]})
 
-    purger, client = _make_purger(httpx.MockTransport(handler))
+    purger, client = _make_purger(httpx2.MockTransport(handler))
     async with client, purger as p:
         with pytest.raises(CloudflareCachePurgeError):
             await p.purge_hostname("myproject.example.org")
@@ -368,11 +368,11 @@ async def test_purge_hostname_raises_on_5xx() -> None:
 
 @pytest.mark.asyncio
 async def test_purge_hostname_logs_error_with_context() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, json={"errors": ["boom"]})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(500, json={"errors": ["boom"]})
 
     with capture_logs() as logs:
-        purger, client = _make_purger(httpx.MockTransport(handler))
+        purger, client = _make_purger(httpx2.MockTransport(handler))
         async with client, purger as p:
             with pytest.raises(CloudflareCachePurgeError):
                 await p.purge_hostname("myproject.example.org")

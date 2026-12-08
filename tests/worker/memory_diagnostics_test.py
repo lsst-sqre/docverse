@@ -16,7 +16,7 @@ from collections.abc import Iterator, MutableMapping
 from typing import Any
 from unittest.mock import AsyncMock
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.dependencies.db_session import db_session_dependency
@@ -90,9 +90,9 @@ async def _shutdown(
     of the suite, so its close is stubbed out.
     """
     monkeypatch.setattr(db_session_dependency, "aclose", AsyncMock())
-    ctx["http_client"] = httpx.AsyncClient()
-    ctx["copy_http_client"] = httpx.AsyncClient()
-    ctx["ltd_http_client"] = httpx.AsyncClient()
+    ctx["http_client"] = httpx2.AsyncClient()
+    ctx["copy_http_client"] = httpx2.AsyncClient()
+    ctx["ltd_http_client"] = httpx2.AsyncClient()
     await shutdown(ctx)
 
 

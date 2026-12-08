@@ -3,7 +3,7 @@
 :class:`ScriptedUploadStore` stands in for a destination whose uploads
 need retries or run out of them — the two things the keeper-sync
 ``BuildContentCopiedEvent`` counts — without a real ``S3ObjectStore``
-and an ``httpx.MockTransport`` behind it. :func:`seed_minio_service`
+and an ``httpx2.MockTransport`` behind it. :func:`seed_minio_service`
 goes the other way: it seeds an org whose object-store service resolves
 to a real ``S3ObjectStore``, for tests that need the store the factory
 actually builds. :func:`record_s3_store_lifecycle` counts how often

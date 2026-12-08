@@ -11,7 +11,7 @@ dependencies = [
     "cryptography>=48.0.1",
     "docverse",
     "fastapi",
-    "httpx",
+    "httpx2",
     "jinja2>=3.1",
     "pydantic>=2",
     "pydantic-settings>=2.14.2",
@@ -23,7 +23,7 @@ dependencies = [
     "base32-lib",
     "rubin-gafaelfawr",
     "rubin-repertoire",
-    "safir[db,arq,kafka]>=15.2.0",
+    "safir[db,arq,kafka]>=16.0.0",
     "uvicorn[standard]>=0.34",
 ]
 
@@ -41,6 +41,9 @@ build-backend = "setuptools.build_meta"
 dev = [
     "asgi-lifespan",
     "coverage[toml]",
+    # respx, which pytest-httpx2 patches onto HTTPX2, still speaks HTTPX:
+    # a mocked route returns an httpx.Response and a side effect receives
+    # an httpx.Request.
     "httpx",
     # Temporary cap. pytest 9.2.0 no longer reads the private Item._nodeid
     # attribute that pytest-xdist 3.8.0 writes to implement
@@ -51,6 +54,7 @@ dev = [
     # https://github.com/pytest-dev/pytest-xdist/issues/1386
     "pytest<9.2",
     "pytest-asyncio",
+    "pytest-httpx2",
     # 2.4 is the first release whose debugger detection reads
     # sys.monitoring, which is how a debugger attaches on the Python this
     # suite runs on; older releases fire the timeout mid-breakpoint.

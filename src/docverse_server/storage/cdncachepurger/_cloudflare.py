@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import TracebackType
 from typing import Any, Self, override
 
-import httpx
+import httpx2
 import structlog
 from safir.slack.sentry import SentryEventInfo
 
@@ -104,7 +104,7 @@ class CloudflareCachePurgeError(DocverseSlackException):
 
 
 def _parse_cloudflare_errors(
-    response: httpx.Response,
+    response: httpx2.Response,
 ) -> tuple[list[int], list[str]]:
     """Extract ``errors[].code`` / ``errors[].message`` from a response.
 
@@ -149,7 +149,7 @@ def _parse_cloudflare_errors(
     return (codes, messages)
 
 
-def _retry_log_context(response: httpx.Response) -> dict[str, Any]:
+def _retry_log_context(response: httpx2.Response) -> dict[str, Any]:
     """Add Cloudflare's own error codes to a retry warning.
 
     A throttle that clears on the second attempt never reaches the
@@ -181,7 +181,7 @@ class CloudflareCachePurger:
         *,
         zone_id: str,
         api_token: str,
-        http_client: httpx.AsyncClient,
+        http_client: httpx2.AsyncClient,
         logger: structlog.stdlib.BoundLogger,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         base_backoff_seconds: float = DEFAULT_BASE_BACKOFF_SECONDS,
@@ -234,7 +234,7 @@ class CloudflareCachePurger:
             returning a retryable one until the attempt budget is
             exhausted, or keeps failing at the transport level until the
             budget is exhausted. Transport failures are reported as this
-            type too, rather than as a bare ``httpx`` error, so the
+            type too, rather than as a bare ``httpx2`` error, so the
             caller's best-effort handling sees one exception type for
             "the edge may still be stale". The failure is logged at
             ``ERROR`` with full context first; the caller decides
@@ -246,7 +246,7 @@ class CloudflareCachePurger:
         )
         logger = self._logger.bind(zone_id=self._zone_id, hostname=hostname)
 
-        async def send() -> httpx.Response:
+        async def send() -> httpx2.Response:
             return await self._http_client.post(
                 url,
                 json={"hosts": [hostname]},

@@ -12,7 +12,7 @@ import pytest
 import pytest_asyncio
 import structlog
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from pydantic import SecretStr
 from safir.arq import MockArqQueue
 from safir.dependencies.arq import arq_dependency
@@ -477,7 +477,7 @@ async def test_signed_delete_cdn_failure_rolls_back_soft_delete(
     raise propagates out of the webhook handler and the soft-delete is
     rolled back along with it. In production the ASGI server returns
     500 and GitHub redelivers the webhook; in this ASGI-transport test
-    rig the uncaught ``RuntimeError`` bubbles up through ``httpx``
+    rig the uncaught ``RuntimeError`` bubbles up through ``httpx2``
     without being translated, so the assertion uses ``pytest.raises``.
     The contract being pinned is the rollback: the edition is still
     present and no ``dashboard_build`` row was written.

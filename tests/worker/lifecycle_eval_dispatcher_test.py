@@ -8,7 +8,7 @@ in-scope org, leaving the unconfigured org untouched.
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.arq import MockArqQueue
@@ -134,7 +134,7 @@ async def test_dispatcher_fans_out_per_in_scope_org(
 
         _, _ = await _seed_org(db_session, slug="org-without-rules")
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, MAINTENANCE_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -213,7 +213,7 @@ async def test_dispatcher_with_no_in_scope_orgs_terminates_run_succeeded(
         await _seed_org(db_session, slug="empty-org-1")
         await _seed_org(db_session, slug="empty-org-2")
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, MAINTENANCE_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -295,7 +295,7 @@ async def test_dispatcher_skips_when_create_loses_race(
         _pretend_no_run_in_flight,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, MAINTENANCE_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -347,7 +347,7 @@ async def test_dispatcher_skips_tick_when_prior_run_in_flight(
             lifecycle_eval_run_id=existing_run.id,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, MAINTENANCE_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)

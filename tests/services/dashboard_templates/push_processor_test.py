@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.arq import MockArqQueue
@@ -79,7 +79,7 @@ def _make_processor(
     session: AsyncSession,
     *,
     arq_queue: MockArqQueue,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_github: GitHubMock,
 ) -> PushEventProcessor:
     logger = _logger()
@@ -195,7 +195,7 @@ async def test_process_filters_bindings_by_root_path_intersection(
         size=1,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -253,7 +253,7 @@ async def test_process_skips_bindings_with_no_intersecting_root_path(
         size=1,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -306,7 +306,7 @@ async def test_process_returns_empty_when_no_bindings_match_repo_ref(
         size=1,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -340,7 +340,7 @@ async def test_process_ignores_a_non_mapping_repository(
     )
     payload["repository"] = repository
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -392,7 +392,7 @@ async def test_process_root_path_slash_matches_any_change(
         size=1,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -451,7 +451,7 @@ async def test_process_matches_bare_branch_against_refs_heads_payload(
         size=1,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -504,7 +504,7 @@ async def test_process_matches_bare_tag_against_refs_tags_payload(
         size=1,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -578,7 +578,7 @@ async def test_process_falls_back_to_compare_api_when_payload_truncated(
         changed_paths=["docs/index.md", "templates/blue/dashboard.html.jinja"],
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -634,7 +634,7 @@ async def test_process_compare_fallback_filters_correctly(
         changed_paths=["templates/blue/dashboard.html.jinja"],
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -697,7 +697,7 @@ async def test_process_matches_synced_binding_by_repo_id(
         owner_id=999,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -758,7 +758,7 @@ async def test_process_falls_back_to_name_for_unsynced_bindings(
         owner_id=999,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -821,7 +821,7 @@ async def test_process_dedupes_id_and_name_matches(
         owner_id=999,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,
@@ -884,7 +884,7 @@ async def test_process_synced_binding_with_different_repo_id_no_match(
         owner_id=999,
     )
 
-    async with httpx.AsyncClient() as http_client, db_session.begin():
+    async with httpx2.AsyncClient() as http_client, db_session.begin():
         processor = _make_processor(
             db_session,
             arq_queue=arq_queue,

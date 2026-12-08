@@ -31,6 +31,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
 import respx
 import sentry_sdk
@@ -306,7 +307,7 @@ async def _run_tier_main(events: DocverseEvents | None = None) -> list[Any]:
     Pass ``events`` to record the tick's metrics events; left out, the
     worker publishes none.
     """
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
@@ -468,7 +469,7 @@ async def _sync_ltd_edition(org_id: int, *, ltd_id: int) -> None:
     LTD's ``date_rebuilt`` as the rebuild it saw, and stops before
     resolving any build.
     """
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     try:
         async for session in db_session_dependency():
@@ -2296,7 +2297,7 @@ async def test_tier_poll_stamp_keeps_a_concurrent_push(
         )
         assert locked is not None
         assert locked.annotations is not None
-        http_client = httpx.AsyncClient()
+        http_client = httpx2.AsyncClient()
         mock_arq = MockArqQueue(default_queue_name="docverse:queue")
         register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
         ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -2329,7 +2330,7 @@ async def _run_tier(
     tier_cron: Callable[[dict[str, Any]], Coroutine[Any, Any, str]],
 ) -> None:
     """Run one tick of ``tier_cron`` against the respx LTD mock."""
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)

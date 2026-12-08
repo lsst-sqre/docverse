@@ -311,7 +311,7 @@ with no `progress`, and nothing was republished. That is deliberate.
 The loop acts on absence — a key with no pointer is what makes it
 re-drive a publish — so a read it cannot trust is never reported as an
 edge with no pointers. Both ways the read can break do this: a non-2xx
-Cloudflare keeps returning raises `httpx.HTTPStatusError`, and a 2xx
+Cloudflare keeps returning raises `httpx2.HTTPStatusError`, and a 2xx
 whose body is not the documented `{"result": {"values": {...}}}` shape
 raises `CloudflareKvReadError`, whose Sentry event tags the namespace,
 the chunk's key count, and which part of the shape was missing. Either

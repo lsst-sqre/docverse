@@ -8,7 +8,7 @@ import time
 from datetime import timedelta
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import sentry_sdk
 import structlog
@@ -153,7 +153,7 @@ async def test_dashboard_build_completes_with_phase_transitions(
         _mock_create_objectstore(mock_store),
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(
         http_client=http_client,
         job_id="test-arq-dashboard",
@@ -237,7 +237,7 @@ async def test_dashboard_build_marks_failed_on_render_exception(
         _broken_create_objectstore,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(
         http_client=http_client,
         job_id="test-arq-dash-fail",
@@ -293,7 +293,7 @@ async def test_dashboard_build_publishes_dashboard_built(
         _mock_create_objectstore(mock_store),
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(
         http_client=http_client,
         job_id="test-arq-dash-event",
@@ -362,7 +362,7 @@ async def test_dashboard_build_publishes_dashboard_built_on_failure(
         _broken_create_objectstore,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(
         http_client=http_client,
         job_id="test-arq-dash-event-fail",
@@ -434,7 +434,7 @@ async def test_dashboard_build_skips_reaped_queue_job(
         _mock_create_objectstore(mock_store),
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(
         http_client=http_client,
         job_id="test-arq-dash-reaped",
@@ -516,7 +516,7 @@ async def test_dashboard_build_in_progress_redelivery_reports_to_sentry(
         _mock_create_objectstore(mock_store),
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(
         http_client=http_client,
         job_id="test-arq-dash-redelivered",
@@ -621,7 +621,7 @@ async def test_dashboard_build_acquires_project_lock_before_render(
     )
     events = install_recording_lock_service(monkeypatch)
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(
         http_client=http_client,
         job_id="test-arq-dash-lock",
@@ -753,7 +753,7 @@ async def test_dashboard_build_uses_github_template_when_bound(
         _mock_create_objectstore(mock_store),
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(
         http_client=http_client,
         job_id="test-arq-dash-github",
@@ -840,7 +840,7 @@ async def test_dashboard_build_cancel_fails_the_row(
     hang = HangUntilCancelled()
     monkeypatch.setattr(Factory, "create_objectstore_for_org", hang)
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), job_id="test-arq-dash-cancel"
+        http_client=httpx2.AsyncClient(), job_id="test-arq-dash-cancel"
     )
     payload: dict[str, Any] = {
         "org_id": org.id,
@@ -903,7 +903,7 @@ async def test_dashboard_build_uploads_on_the_copy_transport(
     in_flight = 0
     peak = 0
 
-    async def handler(request: httpx.Request) -> httpx.Response:
+    async def handler(request: httpx2.Request) -> httpx2.Response:
         nonlocal in_flight, peak
         if request.method == "PUT":
             puts.append(request.url.path)
@@ -911,13 +911,13 @@ async def test_dashboard_build_uploads_on_the_copy_transport(
             peak = max(peak, in_flight)
             await asyncio.sleep(0.01)
             in_flight -= 1
-        return httpx.Response(200)
+        return httpx2.Response(200)
 
-    copy_http_client = httpx.AsyncClient(
-        transport=httpx.MockTransport(handler)
+    copy_http_client = httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
     )
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(),
+        http_client=httpx2.AsyncClient(),
         copy_http_client=copy_http_client,
         keeper_sync_upload_limiter=asyncio.Semaphore(1),
         job_id=job_id,
@@ -1031,7 +1031,7 @@ async def test_dashboard_build_edition_upload_failure_fails_the_job(
         _mock_create_objectstore(_EditionUploadFailsStore()),
     )
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), job_id="test-arq-dash-edition-fails"
+        http_client=httpx2.AsyncClient(), job_id="test-arq-dash-edition-fails"
     )
     payload: dict[str, Any] = {
         "org_id": org.id,
@@ -1167,7 +1167,7 @@ async def test_dashboard_build_renders_template_set_switcher(
         _mock_create_objectstore(mock_store),
     )
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), job_id="test-arq-dash-switcher"
+        http_client=httpx2.AsyncClient(), job_id="test-arq-dash-switcher"
     )
     payload: dict[str, Any] = {
         "org_id": org.id,
@@ -1231,7 +1231,7 @@ async def test_dashboard_build_fails_on_invalid_template_set_switcher(
         _mock_create_objectstore(mock_store),
     )
     ctx = make_worker_ctx(
-        http_client=httpx.AsyncClient(), job_id="test-arq-dash-bad-switcher"
+        http_client=httpx2.AsyncClient(), job_id="test-arq-dash-bad-switcher"
     )
     payload: dict[str, Any] = {
         "org_id": org.id,

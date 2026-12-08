@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from types import TracebackType
 from typing import IO, Any, Self
 
-import httpx
+import httpx2
 import structlog
 
 from ._protocol import ObjectEntry, ObjectStore
@@ -91,7 +91,7 @@ class ObjectStoreKey:
         config: dict[str, Any],
         max_attempts: int,
         max_backoff_seconds: float,
-        http_client: httpx.AsyncClient | None,
+        http_client: httpx2.AsyncClient | None,
         upload_limiter: asyncio.Semaphore | None,
     ) -> Self:
         """Build the key for a store made from these parts.

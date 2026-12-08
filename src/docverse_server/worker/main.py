@@ -11,7 +11,7 @@ from datetime import timedelta
 from importlib.metadata import version
 from typing import Any
 
-import httpx
+import httpx2
 import structlog
 from aiobotocore.session import AioSession, get_session
 from arq import cron, func
@@ -208,7 +208,7 @@ async def initialize_worker_db_pool(*, max_jobs: int) -> None:
     )
 
 
-COPY_HTTP_TIMEOUT = httpx.Timeout(
+COPY_HTTP_TIMEOUT = httpx2.Timeout(
     connect=10.0, read=60.0, write=60.0, pool=30.0
 )
 """Timeouts of the HTTP client that carries build-content copies.
@@ -237,7 +237,7 @@ wider than the shared client's flat 5 s for its own reason:
 These are constants rather than configuration: they bound transport
 behaviour an operator has no reason to tune, while the retry budget
 that sits on top of them is configurable. Every timeout raises a
-subclass of ``httpx.TimeoutException``, which the presigned upload's
+subclass of ``httpx2.TimeoutException``, which the presigned upload's
 retry loop treats as a retryable transport error.
 """
 
@@ -255,17 +255,17 @@ a replacement, from queueing an upload behind the pool.
 COPY_HTTP_KEEPALIVE_EXPIRY_SECONDS = 60.0
 """Seconds an idle copy-client connection stays open for reuse.
 
-httpx's default of 5 s closed connections in the gaps between builds,
+HTTPX2's default of 5 s closed connections in the gaps between builds,
 so each build re-dialed R2. A minute keeps the pool warm across those
 gaps and across the jobs of a backfill wave; a quiet worker still lets
 its connections go.
 """
 
 
-def copy_http_limits(*, upload_concurrency: int) -> httpx.Limits:
+def copy_http_limits(*, upload_concurrency: int) -> httpx2.Limits:
     """Derive the copy client's connection pool from the upload cap.
 
-    Every connection the pool may open is also kept alive. httpcore
+    Every connection the pool may open is also kept alive. httpcore2
     closes an idle connection whenever the pool holds more connections
     in total than ``max_keepalive_connections``, so a smaller keepalive
     limit tears a connection down after almost every PUT of a burst and
@@ -282,20 +282,20 @@ def copy_http_limits(*, upload_concurrency: int) -> httpx.Limits:
 
     Returns
     -------
-    httpx.Limits
+    httpx2.Limits
         One connection per capped upload plus
         :data:`COPY_HTTP_CONNECTION_HEADROOM`, all of them kept alive for
         :data:`COPY_HTTP_KEEPALIVE_EXPIRY_SECONDS`.
     """
     max_connections = upload_concurrency + COPY_HTTP_CONNECTION_HEADROOM
-    return httpx.Limits(
+    return httpx2.Limits(
         max_connections=max_connections,
         max_keepalive_connections=max_connections,
         keepalive_expiry=COPY_HTTP_KEEPALIVE_EXPIRY_SECONDS,
     )
 
 
-def create_copy_http_client(*, upload_concurrency: int) -> httpx.AsyncClient:
+def create_copy_http_client(*, upload_concurrency: int) -> httpx2.AsyncClient:
     """Build the worker's dedicated HTTP client for build-content copies.
 
     Presigned PUTs of build content, whether a keeper-sync copy, a
@@ -304,7 +304,7 @@ def create_copy_http_client(*, upload_concurrency: int) -> httpx.AsyncClient:
     burst neither queues behind nor starves the discovery,
     GitHub, Cloudflare KV and purge calls on the shared client, or the
     LTD API calls on :func:`create_ltd_http_client`'s. The shared
-    client keeps httpx's defaults; Cloudflare KV calls set their own
+    client keeps HTTPX2's defaults; Cloudflare KV calls set their own
     per-request timeout on it (see
     `~docverse_server.storage.editionpublisher.CLOUDFLARE_KV_HTTP_TIMEOUT`).
     The caller owns its lifetime: :func:`shutdown` closes it.
@@ -315,7 +315,7 @@ def create_copy_http_client(*, upload_concurrency: int) -> httpx.AsyncClient:
         Concurrent presigned PUTs across the worker process
         (``Config.keeper_sync_upload_concurrency``).
     """
-    return httpx.AsyncClient(
+    return httpx2.AsyncClient(
         timeout=COPY_HTTP_TIMEOUT,
         limits=copy_http_limits(upload_concurrency=upload_concurrency),
     )
@@ -344,46 +344,46 @@ LTD_HTTP_KEEPALIVE_EXPIRY_SECONDS = 60.0
 Reused connections matter as much as the cap: the 2026-10-08 failures
 were connect timeouts, so the fewer handshakes a burst of edition GETs
 makes, the fewer can time out. A minute keeps the pool warm across the
-gaps between a tick's jobs, where httpx's default of 5 s would re-dial
+gaps between a tick's jobs, where HTTPX2's default of 5 s would re-dial
 LTD for each one; a quiet worker still lets its connections go.
 """
 
-LTD_HTTP_TIMEOUT = httpx.Timeout(5.0, pool=None)
+LTD_HTTP_TIMEOUT = httpx2.Timeout(5.0, pool=None)
 """Timeouts of the HTTP client that carries LTD Keeper API calls.
 
 ``connect``, ``read`` and ``write`` keep the shared client's 5 s, so an
 LTD call that reaches a connection behaves exactly as before. ``pool``
 is ``None``: a GET past :data:`LTD_HTTP_MAX_CONNECTIONS` waits for a
-free connection instead of raising ``httpx.PoolTimeout``, which
+free connection instead of raising ``httpx2.PoolTimeout``, which
 ``LtdClient``'s retry loop would otherwise spend an attempt on. Every
 LTD GET reads its whole response, so connections return to the pool
 promptly, and the calling arq job's own timeout bounds the wait.
 """
 
 
-def ltd_http_limits() -> httpx.Limits:
+def ltd_http_limits() -> httpx2.Limits:
     """Return the LTD client's connection pool limits.
 
     Every connection the pool may open is also kept alive, for the
-    reason :func:`copy_http_limits` gives: httpcore closes an idle
+    reason :func:`copy_http_limits` gives: httpcore2 closes an idle
     connection whenever the pool holds more connections in total than
     ``max_keepalive_connections``, so a smaller keepalive limit would
     re-dial LTD after almost every GET of a burst.
 
     Returns
     -------
-    httpx.Limits
+    httpx2.Limits
         :data:`LTD_HTTP_MAX_CONNECTIONS` connections, all of them kept
         alive for :data:`LTD_HTTP_KEEPALIVE_EXPIRY_SECONDS`.
     """
-    return httpx.Limits(
+    return httpx2.Limits(
         max_connections=LTD_HTTP_MAX_CONNECTIONS,
         max_keepalive_connections=LTD_HTTP_MAX_CONNECTIONS,
         keepalive_expiry=LTD_HTTP_KEEPALIVE_EXPIRY_SECONDS,
     )
 
 
-def create_ltd_http_client() -> httpx.AsyncClient:
+def create_ltd_http_client() -> httpx2.AsyncClient:
     """Build the worker's dedicated HTTP client for LTD Keeper API calls.
 
     Every ``LtdClient`` a worker job or tier cron builds goes over this
@@ -391,22 +391,22 @@ def create_ltd_http_client() -> httpx.AsyncClient:
     :data:`LTD_HTTP_MAX_CONNECTIONS` however many jobs list editions at
     once, and an LTD burst neither queues behind nor starves the
     discovery, GitHub, Cloudflare KV and purge calls on the shared
-    client, which keeps httpx's defaults (Cloudflare KV calls set their
+    client, which keeps HTTPX2's defaults (Cloudflare KV calls set their
     own per-request timeout on it; see
     `~docverse_server.storage.editionpublisher.CLOUDFLARE_KV_HTTP_TIMEOUT`).
     The caller owns its lifetime: :func:`shutdown` closes it.
     """
-    return httpx.AsyncClient(
+    return httpx2.AsyncClient(
         timeout=LTD_HTTP_TIMEOUT, limits=ltd_http_limits()
     )
 
 
 def initialize_worker_http_clients(
     ctx: dict[str, Any],
-) -> tuple[httpx.AsyncClient, httpx.AsyncClient, httpx.AsyncClient]:
+) -> tuple[httpx2.AsyncClient, httpx2.AsyncClient, httpx2.AsyncClient]:
     """Open this worker process's three HTTP clients and record them in ctx.
 
-    ``ctx["http_client"]`` is the shared client, at httpx's defaults,
+    ``ctx["http_client"]`` is the shared client, at HTTPX2's defaults,
     carrying run discovery, GitHub, Cloudflare KV and CDN purges (KV
     calls override its 5 s timeout per request; see
     `~docverse_server.storage.editionpublisher.CLOUDFLARE_KV_HTTP_TIMEOUT`).
@@ -429,10 +429,10 @@ def initialize_worker_http_clients(
 
     Returns
     -------
-    tuple of (httpx.AsyncClient, httpx.AsyncClient, httpx.AsyncClient)
+    tuple of (httpx2.AsyncClient, httpx2.AsyncClient, httpx2.AsyncClient)
         The shared client, the copy client and the LTD client.
     """
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     copy_http_client = create_copy_http_client(
         upload_concurrency=config.keeper_sync_upload_concurrency
     )
@@ -607,9 +607,9 @@ class WorkerFactoryBuilder:
         self,
         *,
         encryptor: CredentialEncryptor,
-        http_client: httpx.AsyncClient,
-        copy_http_client: httpx.AsyncClient | None = None,
-        ltd_http_client: httpx.AsyncClient | None = None,
+        http_client: httpx2.AsyncClient,
+        copy_http_client: httpx2.AsyncClient | None = None,
+        ltd_http_client: httpx2.AsyncClient | None = None,
         arq_queue: ArqQueue,
         discovery: DiscoveryClient,
         github_app_id: int | None,

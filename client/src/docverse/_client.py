@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import click
-import httpx
+import httpx2
 
 from ._exceptions import BuildProcessingError, DocverseClientError
 from .models import (
@@ -130,10 +130,10 @@ class DocverseClient:
         self._token = token
         self._timeout = timeout
         self._verbose = verbose
-        self._http: httpx.AsyncClient | None = None
+        self._http: httpx2.AsyncClient | None = None
 
     async def __aenter__(self) -> DocverseClient:  # noqa: PYI034
-        self._http = httpx.AsyncClient(
+        self._http = httpx2.AsyncClient(
             base_url=self._base_url,
             headers={"Authorization": f"Bearer {self._token}"},
             timeout=self._timeout,
@@ -154,7 +154,7 @@ class DocverseClient:
     def _build_event_hooks(
         self,
     ) -> dict[str, list[Any]]:
-        """Build httpx event hooks for verbose logging."""
+        """Build HTTPX2 event hooks for verbose logging."""
         if not self._verbose:
             return {"request": [], "response": []}
         return {
@@ -162,7 +162,7 @@ class DocverseClient:
             "response": [self._log_response],
         }
 
-    async def _log_request(self, request: httpx.Request) -> None:
+    async def _log_request(self, request: httpx2.Request) -> None:
         """Log request details when verbose mode is enabled."""
         click.echo(f">> {request.method} {request.url}", err=True)
         for name, value in request.headers.items():
@@ -174,7 +174,7 @@ class DocverseClient:
             click.echo(f">> {name}: {display_value}", err=True)
         click.echo(">>", err=True)
 
-    async def _log_response(self, response: httpx.Response) -> None:
+    async def _log_response(self, response: httpx2.Response) -> None:
         """Log response details when verbose mode is enabled."""
         await response.aread()
         click.echo(
@@ -191,7 +191,7 @@ class DocverseClient:
         click.echo("<<", err=True)
 
     @property
-    def _client(self) -> httpx.AsyncClient:
+    def _client(self) -> httpx2.AsyncClient:
         if self._http is None:
             msg = "DocverseClient must be used as an async context manager"
             raise RuntimeError(msg)
@@ -293,7 +293,7 @@ class DocverseClient:
             f"/orgs/{org}/projects", params=params, headers=headers
         )
         etag = response.headers.get("ETag")
-        if response.status_code == httpx.codes.NOT_MODIFIED:
+        if response.status_code == httpx2.codes.NOT_MODIFIED:
             return ProjectList(etag=etag, not_modified=True)
         _raise_for_status(response)
         projects = [Project.model_validate(item) for item in response.json()]
@@ -507,7 +507,7 @@ class DocverseClient:
         tarball_path
             Path to the tarball file.
         """
-        async with httpx.AsyncClient(
+        async with httpx2.AsyncClient(
             timeout=self._timeout,
             event_hooks=self._build_event_hooks(),
         ) as upload_client:
@@ -594,7 +594,7 @@ class DocverseClient:
             delay = min(delay * _BACKOFF_FACTOR, _BACKOFF_MAX)
 
 
-def _next_page_url(response: httpx.Response) -> str | None:
+def _next_page_url(response: httpx2.Response) -> str | None:
     """Return the ``Link rel="next"`` URL, or `None` on the last page."""
     return response.links.get("next", {}).get("url")
 
@@ -612,7 +612,7 @@ def _mask_token(value: str) -> str:
     return f"{scheme} ****"
 
 
-def _raise_for_status(response: httpx.Response) -> None:
+def _raise_for_status(response: httpx2.Response) -> None:
     """Raise ``DocverseClientError`` for non-2xx responses."""
     if response.is_success:
         return

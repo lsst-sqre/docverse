@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
 import respx
 import structlog
@@ -311,7 +312,7 @@ def _maintenance_queue() -> MockArqQueue:
 
 def _make_ctx(
     *,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_github: GitHubMock,
     events: DocverseEvents | None = None,
 ) -> dict[str, object]:
@@ -428,7 +429,7 @@ async def test_git_ref_audit_soft_deletes_missing_refs_only(
         tags=[],
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await git_ref_audit(
             ctx,
@@ -539,7 +540,7 @@ async def test_git_ref_audit_publishes_lifecycle_action(
         tags=[],
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(
             http_client=http_client, mock_github=mock_github, events=events
         )
@@ -631,7 +632,7 @@ async def test_git_ref_audit_isolates_per_project_fetch_failure(
         tags=[],
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await git_ref_audit(
             ctx,
@@ -712,7 +713,7 @@ async def test_git_ref_audit_404_is_per_pass_skip(
 
     _seed_refs_404(mock_github.router, owner="acme", repo="gone")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await git_ref_audit(
             ctx,
@@ -769,7 +770,7 @@ async def test_git_ref_audit_no_github_bound_projects_is_noop(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await git_ref_audit(
             ctx,
@@ -854,7 +855,7 @@ async def test_git_ref_audit_no_ref_deleted_rule_no_deletions(
         tags=[],
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await git_ref_audit(
             ctx,
@@ -897,7 +898,7 @@ async def test_git_ref_audit_missing_org_is_noop(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await git_ref_audit(
             ctx,
@@ -985,7 +986,7 @@ async def test_git_ref_audit_does_not_fire_draft_inactivity(
         tags=[],
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await git_ref_audit(
             ctx,
@@ -1077,7 +1078,7 @@ async def test_git_ref_audit_writes_lifecycle_delete_tombstone(
         tags=[],
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await git_ref_audit(
             ctx,
@@ -1119,7 +1120,7 @@ async def _run_audit(
     arq_queue: MockArqQueue | None = None,
 ) -> str:
     """Run one ``git_ref_audit`` pass for the org with a fresh client."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = make_worker_ctx(
             http_client=http_client,
             arq_queue=arq_queue or _maintenance_queue(),
@@ -1960,7 +1961,7 @@ async def test_git_ref_audit_cancel_fails_the_row_and_finalises_the_run(
     hang = HangUntilCancelled()
     monkeypatch.setattr(ProjectStore, "list_github_bound_by_org", hang)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = make_worker_ctx(http_client=http_client)
         task = asyncio.create_task(
             git_ref_audit(
@@ -2095,7 +2096,7 @@ async def _run_resolves(
     *, mock_github: GitHubMock, arq_queue: MockArqQueue
 ) -> list[str]:
     """Run every queued ``project_github_resolve`` job, as the pool would."""
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         return sorted(
             [

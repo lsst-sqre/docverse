@@ -9,12 +9,13 @@ from datetime import UTC, datetime
 from typing import Any, NamedTuple
 
 import httpx
+import httpx2
 import pytest
 import respx
 import sentry_sdk
 import structlog
 from arq import Retry
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from pydantic import SecretStr
 from safir.arq import MockArqQueue
 from safir.dependencies.db_session import db_session_dependency
@@ -163,7 +164,7 @@ async def _fetch_project_date_updated(project_id: int) -> datetime:
 
 def _make_ctx(
     *,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_github: GitHubMock,
 ) -> dict[str, object]:
     return make_worker_ctx(
@@ -197,7 +198,7 @@ async def test_project_github_resolve_persists_three_ids(
     )
     mock_github.seed_repo("acme", "templates", repo_id=12345, owner_id=111)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await project_github_resolve(ctx, {"project_id": project_id})
 
@@ -246,7 +247,7 @@ async def test_project_github_resolve_records_default_branch(
         default_branch="master",
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await project_github_resolve(ctx, {"project_id": project_id})
 
@@ -301,7 +302,7 @@ async def test_project_github_resolve_updates_changed_default_branch(
         await db_session.commit()
     baseline = await _fetch_project_date_updated(project_id)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await project_github_resolve(ctx, {"project_id": project_id})
 
@@ -353,7 +354,7 @@ async def test_project_github_resolve_default_branch_reaches_the_api(
         owner_id=111,
         default_branch="master",
     )
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await project_github_resolve(ctx, {"project_id": project_id})
     assert result == "completed"
@@ -390,7 +391,7 @@ async def test_project_github_resolve_rerun_leaves_clock_alone(
     )
     mock_github.seed_repo("acme", "templates", repo_id=12345, owner_id=111)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         first = await project_github_resolve(ctx, {"project_id": project_id})
         assert first == "completed"
@@ -423,7 +424,7 @@ async def test_project_github_resolve_skips_non_github_project(
         )
         await db_session.commit()
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await project_github_resolve(ctx, {"project_id": project_id})
 
@@ -475,7 +476,7 @@ async def test_project_github_resolve_leaves_ids_null_on_github_404(
     # ``project_github_resolve`` is a module, not a package).
     monkeypatch.setattr(sentry_sdk, "capture_exception", captured.append)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await project_github_resolve(ctx, {"project_id": project_id})
 
@@ -526,7 +527,7 @@ async def test_project_github_resolve_captures_genuine_github_error(
     # ``project_github_resolve`` is a module, not a package).
     monkeypatch.setattr(sentry_sdk, "capture_exception", captured.append)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         ctx["job_try"] = PROJECT_GITHUB_RESOLVE_MAX_TRIES
         result = await project_github_resolve(ctx, {"project_id": project_id})
@@ -557,7 +558,7 @@ async def test_project_github_resolve_skips_missing_project(
     worker must not raise (so arq does not retry the job five times)
     and must not write to a row that does not exist.
     """
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await project_github_resolve(ctx, {"project_id": 999999})
 
@@ -597,7 +598,7 @@ async def test_project_github_resolve_retries_transient_github_error(
     captured: list[BaseException] = []
     monkeypatch.setattr(sentry_sdk, "capture_exception", captured.append)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         ctx["job_try"] = 1
         with pytest.raises(Retry) as exc_info:
@@ -634,7 +635,7 @@ async def test_project_github_resolve_backoff_grows_between_attempts(
     )
 
     defers: list[int | None] = []
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         for job_try in (1, 2):
             ctx["job_try"] = job_try
@@ -657,8 +658,8 @@ async def test_project_github_resolve_retries_connection_failure(
     """A transport failure defers too, not just an HTTP status.
 
     The resolve's two legs reach GitHub through the shared
-    ``httpx.AsyncClient``, so a DNS blip or a dropped connection
-    surfaces as an ``httpx`` transport error with no response behind
+    ``httpx2.AsyncClient``, so a DNS blip or a dropped connection
+    surfaces as an ``httpx2`` transport error with no response behind
     it. That is the same "GitHub could not answer right now" condition
     a 503 is, and must earn the same deferral.
     """
@@ -668,9 +669,9 @@ async def test_project_github_resolve_retries_connection_failure(
 
     mock_github.router.get(
         "https://api.github.com/repos/acme/templates/installation"
-    ).mock(side_effect=httpx.ConnectError("connection refused"))
+    ).mock(side_effect=httpx2.ConnectError("connection refused"))
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         ctx["job_try"] = 1
         with pytest.raises(Retry):
@@ -704,7 +705,7 @@ async def test_project_github_resolve_does_not_retry_bad_credentials(
     captured: list[BaseException] = []
     monkeypatch.setattr(sentry_sdk, "capture_exception", captured.append)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         ctx["job_try"] = 1
         result = await project_github_resolve(ctx, {"project_id": project_id})
@@ -829,7 +830,7 @@ async def _resolve_with(
     payload: dict[str, object] = {"project_id": project_id}
     if previous_default_branch is not None:
         payload["previous_default_branch"] = previous_default_branch
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = make_worker_ctx(
             http_client=http_client,
             arq_queue=arq_queue,
@@ -1476,7 +1477,7 @@ async def test_project_github_resolve_rebound_mid_resolve_records_nothing(
         side_effect=rebind_then_answer
     )
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await project_github_resolve(ctx, {"project_id": project_id})
 
@@ -1546,7 +1547,7 @@ async def test_project_github_resolve_rename_after_ids_commit_records_branch(
 
     _interleave_after_ids_commit(monkeypatch, rename)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
         result = await project_github_resolve(ctx, {"project_id": project_id})
 
@@ -1617,7 +1618,7 @@ async def test_project_github_resolve_rebind_after_ids_commit_is_metadata_only(
     _interleave_after_ids_commit(monkeypatch, rebind)
 
     with capture_logs() as captured:
-        async with httpx.AsyncClient() as http_client:
+        async with httpx2.AsyncClient() as http_client:
             ctx = _make_ctx(http_client=http_client, mock_github=mock_github)
             result = await project_github_resolve(
                 ctx, {"project_id": project_id}
@@ -1689,7 +1690,7 @@ async def test_project_github_resolve_cancel_mid_dispatch_fails_the_orphan(
     hang = HangUntilCancelled()
     monkeypatch.setattr(arq_queue, "enqueue", hang)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = make_worker_ctx(
             http_client=http_client,
             arq_queue=arq_queue,

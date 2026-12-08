@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from safir.dependencies.db_session import db_session_dependency
 from sqlalchemy import select
 

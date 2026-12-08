@@ -21,7 +21,7 @@ import pytest
 import pytest_asyncio
 import structlog
 from fastapi import FastAPI
-from httpx import AsyncClient, Response
+from httpx2 import AsyncClient, Response
 from pydantic import SecretStr
 from safir.arq import MockArqQueue
 from safir.dependencies.arq import arq_dependency
@@ -668,7 +668,7 @@ async def test_default_branch_failure_keeps_earlier_projects_converged(
     still fails — the exception escapes, and its metrics event reads
     ``error`` — so it shows as failed for GitHub's redelivery, which is
     inert for the project already converged. In this ASGI-transport rig
-    the uncaught exception bubbles up through ``httpx`` rather than
+    the uncaught exception bubbles up through ``httpx2`` rather than
     becoming a ``500``, hence ``pytest.raises``.
     """
     seeded = await _seed_shared_repo(db_session, "db-fail-a", "db-fail-b")

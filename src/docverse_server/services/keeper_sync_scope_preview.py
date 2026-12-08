@@ -10,7 +10,7 @@ returns a report. It writes nothing and enqueues nothing.
 
 The work is deliberately split into three steps rather than one
 ``preview()`` call, because the LTD fetch in the middle must not run
-inside a database transaction: LTD sits behind an httpx timeout, and a
+inside a database transaction: LTD sits behind an HTTPX2 timeout, and a
 transaction held open across it pins a pooled Postgres connection
 ``idle in transaction`` for the whole timeout — under exactly the
 retries a slow LTD provokes. Handlers own transactions (see
@@ -257,7 +257,7 @@ class KeeperSyncScopePreviewService:
         """Fetch the live LTD product listing, or raise a 502.
 
         Touches no database session, and must be awaited with **no
-        transaction open**: this is the call that can hang for an httpx
+        transaction open**: this is the call that can hang for an HTTPX2
         timeout, and a transaction spanning it would pin a pooled
         Postgres connection for the duration.
 

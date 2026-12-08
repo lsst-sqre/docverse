@@ -15,7 +15,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.dependencies.db_session import db_session_dependency
@@ -352,7 +352,7 @@ async def test_lifecycle_eval_soft_deletes_stale_drafts_and_orphan_builds(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -472,7 +472,7 @@ async def test_lifecycle_eval_reaps_draft_restamped_onto_stale_ltd_clock(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -526,7 +526,7 @@ async def test_lifecycle_eval_no_rules_is_a_noop(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -604,7 +604,7 @@ async def test_lifecycle_eval_project_rules_replace_org_rules(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -689,7 +689,7 @@ async def test_lifecycle_eval_ignores_ref_deleted_rule(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -753,7 +753,7 @@ async def test_lifecycle_eval_failure_marks_queue_job_and_finalises_run(
 
     monkeypatch.setattr(OrganizationStore, "get_by_id", _raise)
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     with pytest.raises(RuntimeError, match="synthetic failure"):
         await lifecycle_eval(
@@ -808,7 +808,7 @@ async def test_lifecycle_eval_cancel_fails_the_row_and_finalises_the_run(
     hang = HangUntilCancelled()
     monkeypatch.setattr(ProjectStore, "list_all_by_org", hang)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = make_worker_ctx(http_client=http_client)
         task = asyncio.create_task(
             lifecycle_eval(
@@ -909,7 +909,7 @@ async def test_lifecycle_eval_protects_shared_build_referenced_elsewhere(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -998,7 +998,7 @@ async def test_lifecycle_eval_enqueues_dashboard_build_for_affected_projects(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -1082,7 +1082,7 @@ async def test_lifecycle_eval_skips_dashboard_build_for_build_only_deletes(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -1196,7 +1196,7 @@ async def test_lifecycle_eval_unpublishes_each_soft_deleted_edition(
         _mock_create_edition_publisher(mock_publisher),
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -1284,7 +1284,7 @@ async def test_lifecycle_eval_publishes_lifecycle_action(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client, events=events)
     result = await lifecycle_eval(
         ctx,
@@ -1376,7 +1376,7 @@ async def test_lifecycle_eval_cancels_unfinished_reaped_build(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,
@@ -1448,7 +1448,7 @@ async def test_lifecycle_eval_writes_lifecycle_delete_tombstone(
             db_session, org_id=org_id, org_slug=org_slug
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client)
     result = await lifecycle_eval(
         ctx,

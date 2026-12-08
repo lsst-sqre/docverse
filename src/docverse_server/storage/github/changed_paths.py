@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-import httpx
+import httpx2
 
 from .app_client import InstallationAuth
 
@@ -71,7 +71,7 @@ def extract_changed_paths_from_push(
 
 
 async def fetch_changed_paths_from_compare(
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
     *,
     auth: InstallationAuth,
     owner: str,

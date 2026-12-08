@@ -6,7 +6,7 @@ the one that bounds its uploads with a process-wide limiter. It asks
 for both through this factory, so the factory has to hand every knob to
 the store it builds and leave every other caller's store exactly as it
 was. The budget tests drive a real upload through an
-``httpx.MockTransport`` that keeps answering ``503`` with a
+``httpx2.MockTransport`` that keeps answering ``503`` with a
 ``Retry-After`` longer than the shared ceiling: the attempt count shows
 ``max_attempts`` arrived and the recorded sleeps show
 ``max_backoff_seconds`` did.
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from aiobotocore.session import get_session
@@ -43,14 +43,14 @@ def _record_sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     return delays
 
 
-def _always_throttled(attempts: list[int]) -> httpx.MockTransport:
+def _always_throttled(attempts: list[int]) -> httpx2.MockTransport:
     """Answer every PUT with a ``503`` asking for a 30 s wait."""
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(503, headers={"Retry-After": "30"})
+        return httpx2.Response(503, headers={"Retry-After": "30"})
 
-    return httpx.MockTransport(handler)
+    return httpx2.MockTransport(handler)
 
 
 @pytest.mark.asyncio
@@ -61,7 +61,7 @@ async def test_create_objectstore_threads_the_upload_budget(
     delays = _record_sleeps(monkeypatch)
     attempts: list[int] = []
 
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         transport=_always_throttled(attempts)
     ) as http_client:
         store = create_objectstore(
@@ -74,7 +74,7 @@ async def test_create_objectstore_threads_the_upload_budget(
             max_backoff_seconds=25.0,
         )
         async with store:
-            with pytest.raises(httpx.HTTPStatusError):
+            with pytest.raises(httpx2.HTTPStatusError):
                 await store.upload_object(
                     key="build/index.html",
                     data=b"<html></html>",
@@ -98,7 +98,7 @@ async def test_create_objectstore_defaults_to_the_shared_budget(
     delays = _record_sleeps(monkeypatch)
     attempts: list[int] = []
 
-    async with httpx.AsyncClient(
+    async with httpx2.AsyncClient(
         transport=_always_throttled(attempts)
     ) as http_client:
         store = create_objectstore(
@@ -109,7 +109,7 @@ async def test_create_objectstore_defaults_to_the_shared_budget(
             http_client=http_client,
         )
         async with store:
-            with pytest.raises(httpx.HTTPStatusError):
+            with pytest.raises(httpx2.HTTPStatusError):
                 await store.upload_object(
                     key="build/index.html",
                     data=b"<html></html>",
@@ -131,12 +131,12 @@ async def test_create_objectstore_threads_the_upload_limiter() -> None:
     limiter = asyncio.Semaphore(1)
     locked_while_putting: list[bool] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         locked_while_putting.append(limiter.locked())
-        return httpx.Response(200)
+        return httpx2.Response(200)
 
-    async with httpx.AsyncClient(
-        transport=httpx.MockTransport(handler)
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(handler)
     ) as http_client:
         store = create_objectstore(
             provider="minio",

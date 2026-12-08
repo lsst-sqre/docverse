@@ -23,6 +23,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
 import respx
 import structlog
@@ -297,7 +298,7 @@ async def _read_polled_annotation(
     return stamped
 
 
-def _make_ctx(http_client: httpx.AsyncClient) -> dict[str, Any]:
+def _make_ctx(http_client: httpx2.AsyncClient) -> dict[str, Any]:
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     return make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -408,7 +409,7 @@ async def test_tier_main_enqueues_when_ltd_rebuilt_advanced(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -475,7 +476,7 @@ async def test_tier_main_skips_when_state_matches_ltd(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -519,7 +520,7 @@ async def test_tier_main_enqueues_when_state_missing(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -573,7 +574,7 @@ async def test_tier_main_caches_main_edition_pointer_after_walk(
         date_rebuilt=datetime(2026, 4, 29, tzinfo=UTC),
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -644,7 +645,7 @@ async def test_tier_main_drops_legacy_main_edition_ltd_id(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -740,7 +741,7 @@ async def test_tier_main_uses_cached_pointer_to_skip_walk(
         )
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -801,7 +802,7 @@ async def test_tier_main_falls_back_to_walk_on_cached_404(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -873,7 +874,7 @@ async def test_tier_main_falls_back_to_walk_on_slug_mismatch(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -959,7 +960,7 @@ async def test_tier_main_walk_follows_is_ltd_main(
         date_rebuilt=datetime(2026, 4, 29, tzinfo=UTC),
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1032,7 +1033,7 @@ async def test_tier_main_cached_pointer_follows_is_ltd_main(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1193,7 +1194,7 @@ async def test_tier_main_polls_only_hot_and_due_dormant_projects(
         )
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1296,7 +1297,7 @@ async def test_tier_main_records_polled_annotation_on_ltd_error(
         return_value=httpx.Response(500)
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1339,7 +1340,7 @@ async def test_tier_main_skips_disabled_orgs(
     # LTD should not be queried at all when no orgs are enabled, but
     # the cron tolerates either outcome — assert by counting enqueues.
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1405,7 +1406,7 @@ async def test_tier_main_skips_when_active_keeper_sync_project_exists(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1489,7 +1490,7 @@ async def test_tier_main_skips_tombstoned_project_slug(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1555,7 +1556,7 @@ async def test_tier_main_skips_tombstoned_main_edition(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1608,7 +1609,7 @@ async def test_tier_main_honours_scope_patterns_and_excludes(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1651,7 +1652,7 @@ async def test_tier_main_logs_scope_counts(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -1714,7 +1715,7 @@ async def test_tier_main_scope_counts_split_tombstones_from_fan_out(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -1813,7 +1814,7 @@ async def test_tier_main_leaves_newly_excluded_project_rows_alone(
         date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -1875,7 +1876,7 @@ async def test_tier_discovery_enqueues_when_project_state_missing(
     # No editions listing stub — the project-state short-circuit must
     # skip the edition walk entirely.
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -1935,7 +1936,7 @@ async def test_tier_discovery_enqueues_when_edition_state_missing(
         mock_discovery, product_slug="pipelines", edition_ids=[2, 1]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2008,7 +2009,7 @@ async def test_tier_discovery_reads_only_the_edition_url_listing(
         mock_discovery, product_slug="sqr-001", edition_ids=[11, 10]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2080,7 +2081,7 @@ async def test_tier_discovery_batches_edition_state_lookups(
     )
 
     recorder = _install_state_store_recorder(monkeypatch)
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2171,7 +2172,7 @@ async def test_tier_discovery_batches_edition_state_lookups_across_slugs(
         )
 
     recorder = _install_state_store_recorder(monkeypatch)
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2226,7 +2227,7 @@ async def test_tier_discovery_skips_fully_known_project(
         mock_discovery, product_slug="pipelines", edition_ids=[1]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2339,7 +2340,7 @@ async def test_tier_discovery_polls_only_hot_and_due_dormant_projects(
         )
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2433,7 +2434,7 @@ async def test_tier_discovery_records_polled_annotation_on_ltd_error(
         return_value=httpx.Response(500)
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2490,7 +2491,7 @@ async def test_tier_discovery_skips_tombstoned_project_slug(
     # No editions stub for ``pipelines`` — the per-slug pre-check
     # must skip without touching LTD.
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2565,7 +2566,7 @@ async def test_tier_discovery_does_not_treat_tombstoned_edition_as_unknown(
         mock_discovery, product_slug="pipelines", edition_ids=[2, 1]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2636,7 +2637,7 @@ async def test_tier_discovery_skips_edition_vetoed_for_reserved_slug(
         mock_discovery, product_slug="pipelines", edition_ids=[3, 1]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2682,7 +2683,7 @@ async def test_tier_discovery_honours_scope_patterns_and_excludes(
     # No editions stub: ``sqr-100`` has no project state row, so
     # discovery enqueues on the cheap path without walking editions.
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_discovery(ctx)
@@ -2752,7 +2753,7 @@ async def test_tier_discovery_skips_unparsable_edition_url(
         mock_discovery, product_slug="bbb", edition_ids=[4, 3]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -2830,7 +2831,7 @@ async def test_tier_unparsable_edition_url_warning_is_capped(
         urls=[*unparsable_urls, f"{LTD_BASE}/editions/2"],
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -2915,7 +2916,7 @@ async def test_tier_other_enqueues_for_stale_non_main_edition(
         mock_discovery, product_slug="pipelines", edition_ids=[2, 1]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -2993,7 +2994,7 @@ async def test_tier_other_skips_when_only_main_is_stale(
         mock_discovery, product_slug="pipelines", edition_ids=[2, 1]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3067,7 +3068,7 @@ async def test_tier_other_reads_only_the_edition_url_listing(
         mock_discovery, product_slug="sqr-001", edition_ids=[11, 10]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3120,7 +3121,7 @@ async def test_tier_other_skips_edition_with_no_state(
         mock_discovery, product_slug="pipelines", edition_ids=[2, 1]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3193,7 +3194,7 @@ async def test_tier_other_batches_edition_state_lookups(
     )
 
     recorder = _install_state_store_recorder(monkeypatch)
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3281,7 +3282,7 @@ async def test_tier_other_batches_edition_state_lookups_across_slugs(
         )
 
     recorder = _install_state_store_recorder(monkeypatch)
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3370,7 +3371,7 @@ async def _tier_other_enqueued_slugs(
     _stub_editions_listing(
         mock_discovery, product_slug="pipelines", edition_ids=[2, 1]
     )
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3640,7 +3641,7 @@ async def test_tier_other_polls_only_hot_and_due_dormant_projects(
         )
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3730,7 +3731,7 @@ async def test_tier_other_records_polled_annotation_on_ltd_error(
         return_value=httpx.Response(500)
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3802,7 +3803,7 @@ async def test_tier_other_skips_tombstoned_project_slug(
         mock_discovery, product_slug="live-proj", edition_ids=[20, 10]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3855,7 +3856,7 @@ async def test_tier_other_honours_scope_patterns_and_excludes(
         mock_discovery, product_slug="sqr-100", edition_ids=[2, 1]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_other(ctx)
@@ -3927,7 +3928,7 @@ async def test_tier_other_skips_unparsable_edition_url(
         mock_discovery, product_slug="bbb", edition_ids=[4, 3]
     )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -4061,7 +4062,7 @@ async def test_tier_lost_race_does_not_truncate_the_org_pass(
             date_rebuilt=_FIXTURE_MAIN_DATE_REBUILT,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_tier_main(ctx)
@@ -4122,7 +4123,7 @@ async def test_tier_cancel_mid_handoff_fails_the_orphaned_child(
             db_session, slug="ks-tier-cancel", project_slugs=["pipelines"]
         )
     _stub_products(mock_discovery, ["pipelines"])
-    ctx = _make_ctx(httpx.AsyncClient())
+    ctx = _make_ctx(httpx2.AsyncClient())
     hang = HangUntilCancelled()
     monkeypatch.setattr(ctx["arq_queue"], "enqueue", hang)
 
@@ -4185,7 +4186,7 @@ async def test_tier_pass_cancelled_mid_scope_logs_how_far_it_got(
     mock_discovery.get(f"{LTD_BASE}/products/bbb/editions/").mock(
         side_effect=hang
     )
-    ctx = _make_ctx(httpx.AsyncClient())
+    ctx = _make_ctx(httpx2.AsyncClient())
 
     with capture_logs() as captured:
         task = asyncio.create_task(keeper_sync_tier_other(ctx))
@@ -4239,7 +4240,7 @@ async def test_tier_cancel_log_failure_still_propagates_the_cancel(
     mock_discovery.get(f"{LTD_BASE}/products/aaa/editions/").mock(
         side_effect=hang
     )
-    ctx = _make_ctx(httpx.AsyncClient())
+    ctx = _make_ctx(httpx2.AsyncClient())
 
     def _fail_on_cancel_warning(
         _logger: WrappedLogger, _method: str, event_dict: EventDict
@@ -4291,7 +4292,7 @@ async def test_tier_cancel_propagates_when_every_log_call_fails(
     mock_discovery.get(f"{LTD_BASE}/products/aaa/editions/").mock(
         side_effect=hang
     )
-    ctx = _make_ctx(httpx.AsyncClient())
+    ctx = _make_ctx(httpx2.AsyncClient())
     logging_broken = False
     attempted: list[str] = []
 

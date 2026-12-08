@@ -4178,10 +4178,10 @@ class KeeperSyncService:
         database transaction or advisory lock.
 
         Only a failure :func:`_retryable_transport_error` recognizes — an
-        httpx transport error from the R2 upload or a botocore transport
+        HTTPX2 transport error from the R2 upload or a botocore transport
         error from the LTD download — is re-run. Anything else — an LTD
         ``AccessDenied``, a botocore ``ClientError`` (even a ``SlowDown``
-        throttle), an ``httpx.HTTPStatusError`` from an upload that kept
+        throttle), an ``httpx2.HTTPStatusError`` from an upload that kept
         getting a bad status — and a second failure of any kind propagate
         unchanged, so :meth:`sync_edition`'s per-edition failure
         accounting and the orphan-placeholder reclaim see exactly what
@@ -4551,7 +4551,7 @@ async def _sleep(delay: float) -> None:
     await asyncio.sleep(delay)
 
 
-#: Transport failures on either end of a build copy: the httpx errors of
+#: Transport failures on either end of a build copy: the HTTPX2 errors of
 #: the R2 presigned upload and the botocore errors of the LTD download.
 _RETRYABLE_COPY_TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
     *RETRYABLE_TRANSPORT_ERRORS,

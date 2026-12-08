@@ -11,7 +11,7 @@ import asyncio
 import hashlib
 import traceback
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from botocore.exceptions import ClientError
@@ -724,7 +724,7 @@ async def test_copy_tallies_an_upload_that_exhausted_its_budget() -> None:
     retry keys off it — but the tally survives the raise, so the failed
     copy's metrics event can say an object ran out of attempts.
     """
-    timeout = httpx.ConnectTimeout("")
+    timeout = httpx2.ConnectTimeout("")
     tally = CopyTally()
     copier = BuildContentCopier(
         source=_FakeSource({"src/1/index.html": b"<html></html>"}),
@@ -732,7 +732,7 @@ async def test_copy_tallies_an_upload_that_exhausted_its_budget() -> None:
         logger=_logger(),
     )
 
-    with pytest.raises(httpx.ConnectTimeout) as excinfo:
+    with pytest.raises(httpx2.ConnectTimeout) as excinfo:
         await copier.copy_build(
             source_prefix="src/1/", dest_prefix="dst/", tally=tally
         )
@@ -750,11 +750,11 @@ async def test_copy_does_not_count_a_refused_upload_as_exhausted() -> None:
     It says the credential is wrong, not that R2 is flaky, so it stays
     out of the transport-health count.
     """
-    request = httpx.Request("PUT", "https://r2.example/dst/index.html")
-    forbidden = httpx.HTTPStatusError(
+    request = httpx2.Request("PUT", "https://r2.example/dst/index.html")
+    forbidden = httpx2.HTTPStatusError(
         "403 Forbidden",
         request=request,
-        response=httpx.Response(403, request=request),
+        response=httpx2.Response(403, request=request),
     )
     tally = CopyTally()
     copier = BuildContentCopier(
@@ -763,7 +763,7 @@ async def test_copy_does_not_count_a_refused_upload_as_exhausted() -> None:
         logger=_logger(),
     )
 
-    with pytest.raises(httpx.HTTPStatusError):
+    with pytest.raises(httpx2.HTTPStatusError):
         await copier.copy_build(
             source_prefix="src/1/", dest_prefix="dst/", tally=tally
         )
@@ -951,12 +951,12 @@ async def test_failed_copy_still_tallies_the_excluded_keys() -> None:
     copier = BuildContentCopier(
         source=_FakeSource({**_MARKER_FREE_OBJECTS, **_EXCLUDED_OBJECTS}),
         destination=ScriptedUploadStore(
-            {"index.html": [httpx.ConnectTimeout("")]}
+            {"index.html": [httpx2.ConnectTimeout("")]}
         ),
         logger=_logger(),
     )
 
-    with pytest.raises(httpx.ConnectTimeout):
+    with pytest.raises(httpx2.ConnectTimeout):
         await copier.copy_build(
             source_prefix="src/builds/1/", dest_prefix="dst/", tally=tally
         )

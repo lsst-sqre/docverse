@@ -8,7 +8,7 @@ per non-deleted project, excluding everything deleted.
 
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.metrics import MockEventPublisher
@@ -189,7 +189,7 @@ async def test_inventory_census_publishes_org_and_project_rows(
         assert removed_row is not None
         removed_row.date_deleted = func.now()
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = make_worker_ctx(http_client=http_client, events=events)
 
     result = await inventory_census(ctx)

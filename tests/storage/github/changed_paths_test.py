@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
+import httpx2
 import pytest
 
 from docverse_server.storage.github import (
@@ -89,7 +90,7 @@ async def test_fetch_changed_paths_from_compare(
     )
     auth = mock_github.installation_auth("acme", "repo")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         paths = await fetch_changed_paths_from_compare(
             http_client,
             auth=auth,
@@ -117,7 +118,7 @@ async def test_fetch_changed_paths_from_compare_includes_rename_source(
     )
     auth = mock_github.installation_auth("acme", "repo")
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         paths = await fetch_changed_paths_from_compare(
             http_client,
             auth=auth,
@@ -146,7 +147,7 @@ async def test_fetch_changed_paths_from_compare_with_null_files(
     ).mock(return_value=httpx.Response(200, json={"files": None}))
     auth = InstallationAuth(token="ghs_test", installation_id=99)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         paths = await fetch_changed_paths_from_compare(
             http_client,
             auth=auth,
@@ -179,7 +180,7 @@ async def test_fetch_changed_paths_from_compare_attaches_authorization(
     )
     auth = InstallationAuth(token="ghs_compare_attach", installation_id=99)
 
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         assert "authorization" not in http_client.headers
         await fetch_changed_paths_from_compare(
             http_client,
@@ -206,7 +207,7 @@ async def test_fetch_changed_paths_from_compare_raises_on_non_2xx(
     mock_github: GitHubMock,
     status: int,
 ) -> None:
-    """Non-2xx GitHub responses surface as ``httpx.HTTPStatusError``.
+    """Non-2xx GitHub responses surface as ``httpx2.HTTPStatusError``.
 
     Pins today's bare ``raise_for_status`` behaviour so when the sync
     worker (#237) layers a richer typed-exception taxonomy on top, the
@@ -217,8 +218,8 @@ async def test_fetch_changed_paths_from_compare_raises_on_non_2xx(
     ).mock(return_value=httpx.Response(status))
     auth = InstallationAuth(token="ghs_test", installation_id=99)
 
-    async with httpx.AsyncClient() as http_client:
-        with pytest.raises(httpx.HTTPStatusError):
+    async with httpx2.AsyncClient() as http_client:
+        with pytest.raises(httpx2.HTTPStatusError):
             await fetch_changed_paths_from_compare(
                 http_client,
                 auth=auth,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import Mock
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from fastapi import Request, Response
@@ -33,7 +33,7 @@ async def test_request_context_creates_github_app_client_when_configured(
 ) -> None:
     """With all three secrets set, the factory builds a GitHubAppClient."""
     dep = ContextDependency()
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         await dep.initialize(
             http_client=http_client,
             github_app_id=mock_github.app_id,
@@ -61,7 +61,7 @@ async def test_request_context_raises_when_github_secret_missing(
 ) -> None:
     """A single missing secret makes ``create_github_app_client`` raise."""
     dep = ContextDependency()
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         await dep.initialize(
             http_client=http_client,
             github_app_id=mock_github.app_id,
@@ -93,7 +93,7 @@ async def test_set_github_app_validated_disables_feature(
     response — same shape as if the secrets had been unset.
     """
     dep = ContextDependency()
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         await dep.initialize(
             http_client=http_client,
             github_app_id=mock_github.app_id,
@@ -155,7 +155,7 @@ async def test_set_github_secrets_resets_validated_flag(
     rejection of the previous one.
     """
     dep = ContextDependency()
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         await dep.initialize(
             http_client=http_client,
             github_app_id=mock_github.app_id,
@@ -189,7 +189,7 @@ async def test_set_github_secrets_overrides_three_fields(
 ) -> None:
     """``set_github_secrets`` updates the three GitHub-App secret slots."""
     dep = ContextDependency()
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         await dep.initialize(http_client=http_client, events=mock_events)
         # No secrets yet.
         context = await dep(

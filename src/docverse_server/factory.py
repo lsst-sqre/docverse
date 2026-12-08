@@ -8,7 +8,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
-import httpx
+import httpx2
 import structlog
 from aiobotocore.session import AioSession
 from pydantic import SecretStr
@@ -156,9 +156,9 @@ class Factory:
         logger: structlog.stdlib.BoundLogger,
         credential_encryptor: CredentialEncryptor | None = None,
         superadmin_usernames: list[str] | None = None,
-        http_client: httpx.AsyncClient | None = None,
-        copy_http_client: httpx.AsyncClient | None = None,
-        ltd_http_client: httpx.AsyncClient | None = None,
+        http_client: httpx2.AsyncClient | None = None,
+        copy_http_client: httpx2.AsyncClient | None = None,
+        ltd_http_client: httpx2.AsyncClient | None = None,
         arq_queue: ArqQueue | None = None,
         discovery: DiscoveryClient | None = None,
         github_app_id: int | None = None,
@@ -311,7 +311,7 @@ class Factory:
         return self._purge_coalescer
 
     @property
-    def copy_http_client(self) -> httpx.AsyncClient | None:
+    def copy_http_client(self) -> httpx2.AsyncClient | None:
         """Client the copier's destination and build-upload store PUT over.
 
         The worker's dedicated copy client when one was given, otherwise
@@ -320,7 +320,7 @@ class Factory:
         return self._copy_http_client
 
     @property
-    def ltd_http_client(self) -> httpx.AsyncClient | None:
+    def ltd_http_client(self) -> httpx2.AsyncClient | None:
         """Client every :class:`LtdClient` this factory builds GETs over.
 
         The worker's connection-capped LTD client when one was given,
@@ -480,14 +480,14 @@ class Factory:
         ``project_github_resolve`` when it first learns a project's
         default branch (PRD #721). Every caller paginates
         ``git/matching-refs/{heads,tags}`` against the shared
-        ``httpx.AsyncClient`` and attaches installation auth per
+        ``httpx2.AsyncClient`` and attaches installation auth per
         request, so the fetcher is built once per worker tick and
         shared across per-project fan-out.
 
         Raises
         ------
         RuntimeError
-            If no shared ``httpx.AsyncClient`` is configured.
+            If no shared ``httpx2.AsyncClient`` is configured.
         """
         if self._http_client is None:
             msg = "HTTP client is required to build a GitHubRefSetFetcher"
@@ -814,7 +814,7 @@ class Factory:
             via the same Sentry pipeline as other GitHub failures keeps
             misconfiguration loud.
         RuntimeError
-            If no shared ``httpx.AsyncClient`` is configured.
+            If no shared ``httpx2.AsyncClient`` is configured.
         """
         return ProjectGitHubBindingResolver(
             session=self._session,
@@ -829,7 +829,7 @@ class Factory:
         The returned :class:`GitHubAppClient` exposes installation-token
         exchange and a :class:`InstallationAuth` factory; downstream
         helpers (tree fetcher, compare API helper) attach that auth to
-        the shared ``httpx.AsyncClient`` per request rather than
+        the shared ``httpx2.AsyncClient`` per request rather than
         receiving a pre-authenticated client of their own.
 
         Raises
@@ -840,7 +840,7 @@ class Factory:
             boundaries translate this to a feature-disabled response
             (503 for admin endpoints, 404 for the webhook endpoint).
         RuntimeError
-            If no shared ``httpx.AsyncClient`` is configured on the
+            If no shared ``httpx2.AsyncClient`` is configured on the
             factory — the GitHub REST calls need one.
         """
         app_id, private_key, _ = self._require_github_app_config()
@@ -1205,7 +1205,7 @@ class Factory:
         service_label: str,
         upload_max_attempts: int = DEFAULT_MAX_ATTEMPTS,
         upload_max_backoff_seconds: float = MAX_BACKOFF_SECONDS,
-        upload_http_client: httpx.AsyncClient | None = None,
+        upload_http_client: httpx2.AsyncClient | None = None,
         upload_limiter: asyncio.Semaphore | None = None,
     ) -> ObjectStore:
         """Resolve an org's ObjectStore from its service configuration.
@@ -1606,7 +1606,7 @@ class HandlerFactory(Factory):
         credential_encryptor: CredentialEncryptor | None = None,
         superadmin_usernames: list[str] | None = None,
         discovery: DiscoveryClient | None = None,
-        http_client: httpx.AsyncClient | None = None,
+        http_client: httpx2.AsyncClient | None = None,
         github_app_id: int | None = None,
         github_app_private_key: SecretStr | None = None,
         github_webhook_secret: SecretStr | None = None,

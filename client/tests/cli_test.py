@@ -134,7 +134,7 @@ def test_upload_success(tmp_path: Path) -> None:
     source.mkdir()
     (source / "index.html").write_text("<h1>Hello</h1>")
 
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         _setup_routes(router, job_overrides={"status": "completed"})
         with patch("docverse._client.asyncio.sleep"):
             result = _invoke(source)
@@ -149,7 +149,7 @@ def test_upload_no_wait(tmp_path: Path) -> None:
     source.mkdir()
     (source / "index.html").write_text("<h1>Hello</h1>")
 
-    with respx.mock(assert_all_called=False) as router:
+    with respx.mock(assert_all_called=False, using="httpcore2") as router:
         _setup_routes(router)
         result = _invoke(source, extra_args=["--no-wait"])
 
@@ -163,7 +163,7 @@ def test_upload_completed_with_errors(tmp_path: Path) -> None:
     source.mkdir()
     (source / "index.html").write_text("<h1>Hello</h1>")
 
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         _setup_routes(
             router,
             job_overrides={
@@ -201,7 +201,7 @@ def test_upload_failed(tmp_path: Path) -> None:
     source.mkdir()
     (source / "index.html").write_text("<h1>Hello</h1>")
 
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         _setup_routes(
             router,
             job_overrides={"status": "failed", "phase": "inventory"},
@@ -237,7 +237,7 @@ def test_upload_with_annotations(tmp_path: Path) -> None:
     source.mkdir()
     (source / "index.html").write_text("<h1>Hello</h1>")
 
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         build_url = f"/orgs/{ORG}/projects/{PROJECT}/builds"
         build_route = router.post(build_url).mock(
             return_value=httpx.Response(201, json=_build_response())
@@ -295,7 +295,7 @@ def test_upload_no_auto_annotations(tmp_path: Path) -> None:
     source.mkdir()
     (source / "index.html").write_text("<h1>Hello</h1>")
 
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         build_url = f"/orgs/{ORG}/projects/{PROJECT}/builds"
         build_route = router.post(build_url).mock(
             return_value=httpx.Response(201, json=_build_response())
@@ -344,7 +344,7 @@ def test_upload_git_ref_detection(tmp_path: Path) -> None:
 
     detected_sha = "deadbeef" * 5
 
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         _setup_routes(router, job_overrides={"status": "completed"})
 
         with (
@@ -387,7 +387,7 @@ def test_upload_reports_excluded_paths(tmp_path: Path) -> None:
     (source / ".doctrees" / "environment.pickle").write_bytes(b"pickle")
     (source / ".buildinfo").write_text("# Sphinx build info version 1\n")
 
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         _setup_routes(router, job_overrides={"status": "completed"})
         with patch("docverse._client.asyncio.sleep"):
             result = _invoke(source)
@@ -402,7 +402,7 @@ def test_upload_does_not_report_zero_excluded_paths(tmp_path: Path) -> None:
     source.mkdir()
     (source / "index.html").write_text("<h1>Hello</h1>")
 
-    with respx.mock() as router:
+    with respx.mock(using="httpcore2") as router:
         _setup_routes(router, job_overrides={"status": "completed"})
         with patch("docverse._client.asyncio.sleep"):
             result = _invoke(source)
@@ -418,7 +418,9 @@ def test_upload_refuses_only_excluded_paths(tmp_path: Path) -> None:
     (source / ".doctrees").mkdir()
     (source / ".doctrees" / "environment.pickle").write_bytes(b"pickle")
 
-    with respx.mock(base_url=BASE_URL, assert_all_called=False) as router:
+    with respx.mock(
+        base_url=BASE_URL, assert_all_called=False, using="httpcore2"
+    ) as router:
         build_route = router.post(f"/orgs/{ORG}/projects/{PROJECT}/builds")
         result = _invoke(source)
 
@@ -434,7 +436,9 @@ def test_upload_refuses_empty_directory(tmp_path: Path) -> None:
     source = tmp_path / "docs"
     source.mkdir()
 
-    with respx.mock(base_url=BASE_URL, assert_all_called=False) as router:
+    with respx.mock(
+        base_url=BASE_URL, assert_all_called=False, using="httpcore2"
+    ) as router:
         result = _invoke(source)
 
     assert result.exit_code != 0

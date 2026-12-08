@@ -1,13 +1,13 @@
 """Tests for ``S3ObjectStore``'s retry policy and bulk prefix delete.
 
 The presigned PUT path is the one production takes (the factory always
-hands the store the worker's shared ``httpx.AsyncClient``), so it is the
+hands the store the worker's shared ``httpx2.AsyncClient``), so it is the
 path that has to survive Cloudflare R2's transient `500`s and dropped
-connections. These tests drive it through an ``httpx.MockTransport``;
+connections. These tests drive it through an ``httpx2.MockTransport``;
 the aiobotocore client is real but only ever asked to sign URLs, which
 is a local computation.
 
-``delete_prefix`` goes the other way — it never touches httpx and does
+``delete_prefix`` goes the other way — it never touches HTTPX2 and does
 nothing locally — so its tests swap the aiobotocore client for
 :class:`_StubS3Client` and assert on the ``DeleteObjects`` calls the
 store issues.
@@ -20,7 +20,7 @@ import io
 from collections.abc import AsyncIterator, Callable, Coroutine, Sequence
 from typing import Any, Self, cast
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from aiobotocore.client import AioBaseClient
@@ -40,8 +40,8 @@ from tests.support.botocore_sessions import record_aiobotocore_sessions
 #: A ``MockTransport`` handler: plain, or ``async`` when a test needs the
 #: PUT to stay in flight across an ``await`` (to observe concurrency).
 _Handler = (
-    Callable[[httpx.Request], httpx.Response]
-    | Callable[[httpx.Request], Coroutine[None, None, httpx.Response]]
+    Callable[[httpx2.Request], httpx2.Response]
+    | Callable[[httpx2.Request], Coroutine[None, None, httpx2.Response]]
 )
 
 
@@ -52,14 +52,14 @@ def _make_store(
     base_backoff_seconds: float = 0.0,
     max_backoff_seconds: float | None = None,
     upload_limiter: asyncio.Semaphore | None = None,
-) -> tuple[S3ObjectStore, httpx.AsyncClient]:
+) -> tuple[S3ObjectStore, httpx2.AsyncClient]:
     """Build a store whose presigned PUTs land in ``handler``.
 
     ``max_backoff_seconds`` is passed on only when given, so a test that
     leaves it out exercises a store built exactly as callers that never
     heard of the knob build one.
     """
-    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
     ceiling: dict[str, float] = (
         {}
         if max_backoff_seconds is None
@@ -119,9 +119,9 @@ async def test_upload_object_retries_500_then_succeeds() -> None:
     statuses = [500, 500, 200]
     seen: list[bytes] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen.append(request.content)
-        return httpx.Response(statuses[len(seen) - 1])
+        return httpx2.Response(statuses[len(seen) - 1])
 
     store, client = _make_store(handler)
     async with client, store as s:
@@ -144,12 +144,12 @@ async def test_upload_object_reports_the_attempts_it_spent() -> None:
     upload that landed first time reports 1.
     """
     responses = [
-        httpx.Response(200),
-        httpx.Response(503),
-        httpx.Response(200),
+        httpx2.Response(200),
+        httpx2.Response(503),
+        httpx2.Response(200),
     ]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         return responses.pop(0)
 
     store, client = _make_store(handler)
@@ -173,11 +173,11 @@ async def test_upload_object_retries_read_timeout_then_succeeds() -> None:
     """A bare ``ReadTimeout`` is retried, not propagated."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
         if len(attempts) == 1:
-            raise httpx.ReadTimeout("timed out", request=request)
-        return httpx.Response(200)
+            raise httpx2.ReadTimeout("timed out", request=request)
+        return httpx2.Response(200)
 
     store, client = _make_store(handler)
     async with client, store as s:
@@ -199,11 +199,11 @@ async def test_upload_object_retries_write_error_then_succeeds() -> None:
     """
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
         if len(attempts) == 1:
-            raise httpx.WriteError("broken pipe")
-        return httpx.Response(200)
+            raise httpx2.WriteError("broken pipe")
+        return httpx2.Response(200)
 
     store, client = _make_store(handler)
     async with client, store as s:
@@ -221,11 +221,11 @@ async def test_upload_object_retries_read_error_then_succeeds() -> None:
     """A reset while reading the response is retried, not swallowed."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
         if len(attempts) == 1:
-            raise httpx.ReadError("connection reset by peer")
-        return httpx.Response(200)
+            raise httpx2.ReadError("connection reset by peer")
+        return httpx2.Response(200)
 
     store, client = _make_store(handler)
     async with client, store as s:
@@ -250,9 +250,9 @@ async def test_upload_object_raises_on_redirect_response() -> None:
     """
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(
+        return httpx2.Response(
             301,
             headers={"Location": "https://elsewhere.example.com/"},
             text="PermanentRedirect",
@@ -260,7 +260,7 @@ async def test_upload_object_raises_on_redirect_response() -> None:
 
     store, client = _make_store(handler)
     async with client, store as s:
-        with pytest.raises(httpx.HTTPStatusError) as excinfo:
+        with pytest.raises(httpx2.HTTPStatusError) as excinfo:
             await s.upload_object(
                 key="build/index.html",
                 data=b"<html></html>",
@@ -276,13 +276,13 @@ async def test_upload_object_does_not_retry_403() -> None:
     """An expired or malformed signature fails without burning attempts."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(403, text="SignatureDoesNotMatch")
+        return httpx2.Response(403, text="SignatureDoesNotMatch")
 
     store, client = _make_store(handler)
     async with client, store as s:
-        with pytest.raises(httpx.HTTPStatusError) as excinfo:
+        with pytest.raises(httpx2.HTTPStatusError) as excinfo:
             await s.upload_object(
                 key="build/index.html",
                 data=b"<html></html>",
@@ -305,16 +305,16 @@ async def test_upload_object_raises_when_retries_are_exhausted(
     _record_sleeps_on_a_clock(monkeypatch)
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(500, text="internal error")
+        return httpx2.Response(500, text="internal error")
 
     with capture_logs() as logs:
         store, client = _make_store(
             handler, max_attempts=3, base_backoff_seconds=0.5
         )
         async with client, store as s:
-            with pytest.raises(httpx.HTTPStatusError) as excinfo:
+            with pytest.raises(httpx2.HTTPStatusError) as excinfo:
                 await s.upload_object(
                     key="build/index.html",
                     data=b"<html></html>",
@@ -338,7 +338,7 @@ async def test_upload_object_raises_when_transport_retries_exhausted(
 ) -> None:
     """Transport failures share the status path's attempt budget.
 
-    An R2 connect outage surfaces as an ``httpx.ConnectTimeout`` whose
+    An R2 connect outage surfaces as an ``httpx2.ConnectTimeout`` whose
     ``str`` is empty, so every line on the way to giving up has to name
     the failure by its repr and say how long the object has been tried:
     the retry warnings are the only record of a retry that recovers, and
@@ -348,16 +348,16 @@ async def test_upload_object_raises_when_transport_retries_exhausted(
     delays = _record_sleeps_on_a_clock(monkeypatch)
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        raise httpx.ConnectTimeout("", request=request)
+        raise httpx2.ConnectTimeout("", request=request)
 
     with capture_logs() as logs:
         store, client = _make_store(
             handler, max_attempts=3, base_backoff_seconds=0.5
         )
         async with client, store as s:
-            with pytest.raises(httpx.ConnectTimeout):
+            with pytest.raises(httpx2.ConnectTimeout):
                 await s.upload_object(
                     key="build/index.html",
                     data=b"<html></html>",
@@ -412,11 +412,11 @@ async def test_upload_object_rides_out_five_connect_timeouts(
     delays = _record_sleeps(monkeypatch)
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
         if len(attempts) <= 5:
-            raise httpx.ConnectTimeout("", request=request)
-        return httpx.Response(200)
+            raise httpx2.ConnectTimeout("", request=request)
+        return httpx2.Response(200)
 
     store, client = _make_store(
         handler,
@@ -444,14 +444,14 @@ async def test_upload_object_raises_after_six_connect_timeouts(
     The "Presigned upload failed" line is the Sentry event for an object
     that outlasted its budget, so it has to report the budget actually
     spent — six attempts over the 15.5 s of backoff between them — and
-    name the failure even though ``str(httpx.ConnectTimeout())`` is empty.
+    name the failure even though ``str(httpx2.ConnectTimeout())`` is empty.
     """
     delays = _record_sleeps_on_a_clock(monkeypatch)
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        raise httpx.ConnectTimeout("", request=request)
+        raise httpx2.ConnectTimeout("", request=request)
 
     with capture_logs() as logs:
         store, client = _make_store(
@@ -461,7 +461,7 @@ async def test_upload_object_raises_after_six_connect_timeouts(
             max_backoff_seconds=30.0,
         )
         async with client, store as s:
-            with pytest.raises(httpx.ConnectTimeout):
+            with pytest.raises(httpx2.ConnectTimeout):
                 await s.upload_object(
                     key="build/index.html",
                     data=b"<html></html>",
@@ -494,8 +494,8 @@ async def test_upload_object_caps_backoff_at_its_own_ceiling(
     """
     delays = _record_sleeps(monkeypatch)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectTimeout("", request=request)
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectTimeout("", request=request)
 
     store, client = _make_store(
         handler,
@@ -504,7 +504,7 @@ async def test_upload_object_caps_backoff_at_its_own_ceiling(
         max_backoff_seconds=30.0,
     )
     async with client, store as s:
-        with pytest.raises(httpx.ConnectTimeout):
+        with pytest.raises(httpx2.ConnectTimeout):
             await s.upload_object(
                 key="build/index.html",
                 data=b"<html></html>",
@@ -526,12 +526,12 @@ async def test_upload_object_honours_retry_after_up_to_its_own_ceiling(
     """
     delays = _record_sleeps(monkeypatch)
     responses = [
-        httpx.Response(503, headers={"Retry-After": "20"}),
-        httpx.Response(503, headers={"Retry-After": "300"}),
-        httpx.Response(200),
+        httpx2.Response(503, headers={"Retry-After": "20"}),
+        httpx2.Response(503, headers={"Retry-After": "300"}),
+        httpx2.Response(200),
     ]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         return responses.pop(0)
 
     store, client = _make_store(handler, max_backoff_seconds=30.0)
@@ -552,11 +552,11 @@ async def test_upload_object_honours_numeric_retry_after(
     """A numeric ``Retry-After`` wins over the computed backoff."""
     delays = _record_sleeps(monkeypatch)
     responses = [
-        httpx.Response(503, headers={"Retry-After": "5"}),
-        httpx.Response(200),
+        httpx2.Response(503, headers={"Retry-After": "5"}),
+        httpx2.Response(200),
     ]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         return responses.pop(0)
 
     store, client = _make_store(handler)
@@ -584,11 +584,11 @@ async def test_upload_object_caps_long_retry_after(
     """
     delays = _record_sleeps(monkeypatch)
     responses = [
-        httpx.Response(503, headers={"Retry-After": "300"}),
-        httpx.Response(200),
+        httpx2.Response(503, headers={"Retry-After": "300"}),
+        httpx2.Response(200),
     ]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         return responses.pop(0)
 
     store, client = _make_store(handler)
@@ -610,9 +610,9 @@ async def test_upload_object_resigns_url_for_every_attempt(
     urls: list[str] = []
     statuses = [500, 200]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         urls.append(str(request.url))
-        return httpx.Response(statuses[len(urls) - 1])
+        return httpx2.Response(statuses[len(urls) - 1])
 
     store, client = _make_store(handler)
     signed_keys: list[str] = []
@@ -654,13 +654,13 @@ async def test_upload_object_never_exceeds_the_upload_limiter() -> None:
     in_flight = 0
     peak = 0
 
-    async def handler(request: httpx.Request) -> httpx.Response:
+    async def handler(request: httpx2.Request) -> httpx2.Response:
         nonlocal in_flight, peak
         in_flight += 1
         peak = max(peak, in_flight)
         await asyncio.sleep(0.01)
         in_flight -= 1
-        return httpx.Response(200)
+        return httpx2.Response(200)
 
     store, client = _make_store(handler, upload_limiter=limiter)
     async with client, store as s:
@@ -701,9 +701,9 @@ async def test_upload_object_releases_the_slot_while_backing_off(
     statuses = [503, 200]
     locked_while_putting: list[bool] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         locked_while_putting.append(limiter.locked())
-        return httpx.Response(statuses[len(locked_while_putting) - 1])
+        return httpx2.Response(statuses[len(locked_while_putting) - 1])
 
     store, client = _make_store(handler, upload_limiter=limiter)
     async with client, store as s:

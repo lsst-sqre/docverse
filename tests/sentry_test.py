@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 import sentry_sdk
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from safir.testing.sentry import (
     TestTransport,
     capture_events_fixture,

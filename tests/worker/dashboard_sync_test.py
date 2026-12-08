@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from pydantic import SecretStr
@@ -113,7 +113,7 @@ async def _create_binding(
 def _make_ctx(
     *,
     arq_queue: MockArqQueue,
-    http_client: httpx.AsyncClient,
+    http_client: httpx2.AsyncClient,
     mock_github: GitHubMock,
 ) -> dict[str, object]:
     return make_worker_ctx(
@@ -158,7 +158,7 @@ async def test_dashboard_sync_happy_path_fans_out_dashboard_builds(
     )
 
     arq_queue = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(
             arq_queue=arq_queue,
             http_client=http_client,
@@ -237,7 +237,7 @@ async def test_dashboard_sync_acquires_dashboard_template_lock(
 
     events = install_recording_lock_service(monkeypatch)
     arq_queue = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(
             arq_queue=arq_queue,
             http_client=http_client,
@@ -305,7 +305,7 @@ async def test_dashboard_sync_etag_short_circuit_skips_fanout(
     )
 
     arq_queue = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(
             arq_queue=arq_queue,
             http_client=http_client,
@@ -371,7 +371,7 @@ async def test_dashboard_sync_invalid_template_marks_job_failed(
     )
 
     arq_queue = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(
             arq_queue=arq_queue,
             http_client=http_client,
@@ -446,7 +446,7 @@ async def test_dashboard_sync_unhandled_syncer_exception_marks_binding_failed(
     )
 
     arq_queue = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(
             arq_queue=arq_queue,
             http_client=http_client,
@@ -503,7 +503,7 @@ async def test_dashboard_sync_missing_binding_fails_the_job(
         )
 
     arq_queue = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(
             arq_queue=arq_queue,
             http_client=http_client,
@@ -561,7 +561,7 @@ async def test_dashboard_sync_cancel_fails_the_row_and_binding(
         hang,
     )
     arq_queue = MockArqQueue(default_queue_name=_config.arq_queue_name)
-    async with httpx.AsyncClient() as http_client:
+    async with httpx2.AsyncClient() as http_client:
         ctx = _make_ctx(
             arq_queue=arq_queue,
             http_client=http_client,

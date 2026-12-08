@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.arq import MockArqQueue
@@ -134,7 +134,7 @@ async def _seed_unpublished_edition(
 def _make_ctx() -> tuple[dict[str, object], MockArqQueue]:
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, MAINTENANCE_QUEUE_NAME)
-    ctx = make_worker_ctx(http_client=httpx.AsyncClient(), arq_queue=mock_arq)
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
     return ctx, mock_arq
 
 

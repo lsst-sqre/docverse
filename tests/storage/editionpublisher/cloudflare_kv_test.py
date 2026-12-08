@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from structlog.testing import capture_logs
@@ -21,14 +21,14 @@ from docverse_server.storage.editionpublisher import (
 
 
 def _make_publisher(
-    handler: httpx.MockTransport,
+    handler: httpx2.MockTransport,
     *,
     account_id: str = "acct-123",
     namespace_id: str = "ns-456",
     api_token: str = "token-789",
     max_attempts: int = 4,
-) -> tuple[CloudflareKvEditionPublisher, httpx.AsyncClient]:
-    client = httpx.AsyncClient(transport=handler)
+) -> tuple[CloudflareKvEditionPublisher, httpx2.AsyncClient]:
+    client = httpx2.AsyncClient(transport=handler)
     publisher = CloudflareKvEditionPublisher(
         account_id=account_id,
         namespace_id=namespace_id,
@@ -54,13 +54,13 @@ def _record_sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 @pytest.mark.asyncio
 async def test_publish_issues_put_to_kv_endpoint() -> None:
-    seen: dict[str, httpx.Request] = {}
+    seen: dict[str, httpx2.Request] = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen["request"] = request
-        return httpx.Response(200, json={"success": True})
+        return httpx2.Response(200, json={"success": True})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         await pub.publish(
             project_slug="myproject",
@@ -88,13 +88,13 @@ async def test_publish_issues_put_to_kv_endpoint() -> None:
 
 @pytest.mark.asyncio
 async def test_publish_writes_short_cache_profile() -> None:
-    seen: dict[str, httpx.Request] = {}
+    seen: dict[str, httpx2.Request] = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen["request"] = request
-        return httpx.Response(200, json={"success": True})
+        return httpx2.Response(200, json={"success": True})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         await pub.publish(
             project_slug="myproject",
@@ -122,13 +122,13 @@ async def test_publish_retries_429_then_succeeds() -> None:
     statuses = [429, 429, 200]
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(
+        return httpx2.Response(
             statuses[len(attempts) - 1], json={"success": True}
         )
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         await pub.publish(
             project_slug="myproject",
@@ -148,14 +148,14 @@ async def test_publish_honours_retry_after(
     """Cloudflare's own ``Retry-After`` sets the wait, up to the cap."""
     delays = _record_sleeps(monkeypatch)
     responses = [
-        httpx.Response(429, headers={"Retry-After": "4"}),
-        httpx.Response(200, json={"success": True}),
+        httpx2.Response(429, headers={"Retry-After": "4"}),
+        httpx2.Response(200, json={"success": True}),
     ]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         return responses.pop(0)
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         await pub.publish(
             project_slug="myproject",
@@ -180,14 +180,14 @@ async def test_publish_caps_long_retry_after(
     """
     delays = _record_sleeps(monkeypatch)
     responses = [
-        httpx.Response(429, headers={"Retry-After": "300"}),
-        httpx.Response(200, json={"success": True}),
+        httpx2.Response(429, headers={"Retry-After": "300"}),
+        httpx2.Response(200, json={"success": True}),
     ]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         return responses.pop(0)
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         await pub.publish(
             project_slug="myproject",
@@ -205,16 +205,16 @@ async def test_publish_exhausts_retries_on_persistent_5xx() -> None:
     """A never-clearing 5xx still fails the publish once the budget ends."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(503, json={"errors": ["boom"]})
+        return httpx2.Response(503, json={"errors": ["boom"]})
 
     with capture_logs() as logs:
         publisher, client = _make_publisher(
-            httpx.MockTransport(handler), max_attempts=3
+            httpx2.MockTransport(handler), max_attempts=3
         )
         async with client, publisher as pub:
-            with pytest.raises(httpx.HTTPStatusError) as excinfo:
+            with pytest.raises(httpx2.HTTPStatusError) as excinfo:
                 await pub.publish(
                     project_slug="p",
                     edition_slug="e",
@@ -236,13 +236,13 @@ async def test_publish_does_not_retry_4xx() -> None:
     """A 404 namespace or a bad token fails on the first attempt."""
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
-        return httpx.Response(404, json={"errors": ["not found"]})
+        return httpx2.Response(404, json={"errors": ["not found"]})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(httpx2.HTTPStatusError):
             await pub.publish(
                 project_slug="p",
                 edition_slug="e",
@@ -256,12 +256,12 @@ async def test_publish_does_not_retry_4xx() -> None:
 
 @pytest.mark.asyncio
 async def test_publish_raises_on_4xx() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(404, json={"errors": ["not found"]})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(404, json={"errors": ["not found"]})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(httpx2.HTTPStatusError):
             await pub.publish(
                 project_slug="p",
                 edition_slug="e",
@@ -273,12 +273,12 @@ async def test_publish_raises_on_4xx() -> None:
 
 @pytest.mark.asyncio
 async def test_publish_raises_on_5xx() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, json={"errors": ["boom"]})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(500, json={"errors": ["boom"]})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(httpx2.HTTPStatusError):
             await pub.publish(
                 project_slug="p",
                 edition_slug="e",
@@ -299,17 +299,17 @@ async def test_publish_reports_redirect_response() -> None:
     to triage from.
     """
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             302,
             headers={"Location": "https://login.example.com/"},
             text="<html>login</html>",
         )
 
     with capture_logs() as logs:
-        publisher, client = _make_publisher(httpx.MockTransport(handler))
+        publisher, client = _make_publisher(httpx2.MockTransport(handler))
         async with client, publisher as pub:
-            with pytest.raises(httpx.HTTPStatusError):
+            with pytest.raises(httpx2.HTTPStatusError):
                 await pub.publish(
                     project_slug="p",
                     edition_slug="e",
@@ -330,13 +330,13 @@ async def test_publish_reports_redirect_response() -> None:
 
 @pytest.mark.asyncio
 async def test_unpublish_issues_delete_to_kv_endpoint() -> None:
-    seen: dict[str, httpx.Request] = {}
+    seen: dict[str, httpx2.Request] = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen["request"] = request
-        return httpx.Response(200, json={"success": True})
+        return httpx2.Response(200, json={"success": True})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         await pub.unpublish(
             project_slug="myproject",
@@ -359,11 +359,11 @@ async def test_unpublish_treats_404_as_success() -> None:
     """A missing KV key must not raise — unpublish is idempotent."""
     call_count = {"n": 0}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         call_count["n"] += 1
-        return httpx.Response(404, json={"errors": ["not found"]})
+        return httpx2.Response(404, json={"errors": ["not found"]})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         # Should not raise.
         await pub.unpublish(project_slug="p", edition_slug="e")
@@ -379,17 +379,17 @@ async def test_unpublish_reports_redirect_response() -> None:
     5xx rather than an unexplained ``HTTPStatusError``.
     """
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             307,
             headers={"Location": "https://login.example.com/"},
             text="<html>login</html>",
         )
 
     with capture_logs() as logs:
-        publisher, client = _make_publisher(httpx.MockTransport(handler))
+        publisher, client = _make_publisher(httpx2.MockTransport(handler))
         async with client, publisher as pub:
-            with pytest.raises(httpx.HTTPStatusError):
+            with pytest.raises(httpx2.HTTPStatusError):
                 await pub.unpublish(project_slug="p", edition_slug="e")
 
     errors = [
@@ -404,23 +404,23 @@ async def test_unpublish_reports_redirect_response() -> None:
 
 @pytest.mark.asyncio
 async def test_unpublish_raises_on_5xx() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, json={"errors": ["boom"]})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(500, json={"errors": ["boom"]})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
-        with pytest.raises(httpx.HTTPStatusError):
+        with pytest.raises(httpx2.HTTPStatusError):
             await pub.unpublish(project_slug="p", edition_slug="e")
 
 
 @pytest.mark.asyncio
 async def test_get_pointers_posts_bulk_get_and_decodes_values() -> None:
     """The read-back is one POST whose ``result.values`` are pointers."""
-    seen: dict[str, httpx.Request] = {}
+    seen: dict[str, httpx2.Request] = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen["request"] = request
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json={
                 "success": True,
@@ -436,7 +436,7 @@ async def test_get_pointers_posts_bulk_get_and_decodes_values() -> None:
             },
         )
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         pointers = await pub.get_pointers(["myproject/main"])
 
@@ -473,10 +473,10 @@ async def test_get_pointers_chunks_at_cloudflares_limit() -> None:
     chunk_sizes: list[int] = []
     keys = [f"myproject/e{index}" for index in range(250)]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content)
         chunk_sizes.append(len(body["keys"]))
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json={
                 "success": True,
@@ -493,7 +493,7 @@ async def test_get_pointers_chunks_at_cloudflares_limit() -> None:
             },
         )
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         pointers = await pub.get_pointers(keys)
 
@@ -513,8 +513,8 @@ async def test_get_pointers_maps_null_and_absent_keys_to_none() -> None:
     the caller would then have to re-collapse.
     """
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             200,
             json={
                 "success": True,
@@ -522,7 +522,7 @@ async def test_get_pointers_maps_null_and_absent_keys_to_none() -> None:
             },
         )
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         pointers = await pub.get_pointers(
             ["myproject/nulled", "myproject/absent"]
@@ -555,8 +555,8 @@ async def test_get_pointers_reads_a_non_object_value_as_present(
     deleted content on every tick.
     """
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             200,
             json={
                 "success": True,
@@ -564,7 +564,7 @@ async def test_get_pointers_reads_a_non_object_value_as_present(
             },
         )
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         pointers = await pub.get_pointers(["myproject/main"])
 
@@ -586,8 +586,8 @@ async def test_get_pointers_reads_an_object_missing_every_field() -> None:
     same claim about the edge and must not drift apart.
     """
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             200,
             json={
                 "success": True,
@@ -595,7 +595,7 @@ async def test_get_pointers_reads_an_object_missing_every_field() -> None:
             },
         )
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         pointers = await pub.get_pointers(["myproject/main"])
 
@@ -610,8 +610,8 @@ async def test_get_pointers_reads_an_object_missing_every_field() -> None:
 async def test_get_pointers_reads_a_pointer_without_a_cache_profile() -> None:
     """A pointer written before the profile field is still a pointer."""
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             200,
             json={
                 "success": True,
@@ -626,7 +626,7 @@ async def test_get_pointers_reads_a_pointer_without_a_cache_profile() -> None:
             },
         )
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         pointers = await pub.get_pointers(["myproject/main"])
 
@@ -642,13 +642,13 @@ async def test_get_pointers_reads_a_pointer_without_a_cache_profile() -> None:
 @pytest.mark.asyncio
 async def test_get_pointers_issues_no_request_for_no_keys() -> None:
     """An org with nothing to read costs no Cloudflare rate-limit slot."""
-    requests: list[httpx.Request] = []
+    requests: list[httpx2.Request] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         requests.append(request)
-        return httpx.Response(200, json={"success": True})
+        return httpx2.Response(200, json={"success": True})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         pointers = await pub.get_pointers([])
 
@@ -662,10 +662,10 @@ async def test_get_pointers_retries_5xx_then_succeeds() -> None:
     statuses = [503, 200]
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
         status = statuses[len(attempts) - 1]
-        return httpx.Response(
+        return httpx2.Response(
             status,
             json={
                 "success": status == 200,
@@ -681,7 +681,7 @@ async def test_get_pointers_retries_5xx_then_succeeds() -> None:
             },
         )
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         pointers = await pub.get_pointers(["myproject/main"])
 
@@ -698,15 +698,15 @@ async def test_get_pointers_raises_on_persistent_5xx() -> None:
     over an HTTP outage, so the chunk's failure takes the read with it.
     """
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(503, json={"errors": ["boom"]})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(503, json={"errors": ["boom"]})
 
     with capture_logs() as logs:
         publisher, client = _make_publisher(
-            httpx.MockTransport(handler), max_attempts=2
+            httpx2.MockTransport(handler), max_attempts=2
         )
         async with client, publisher as pub:
-            with pytest.raises(httpx.HTTPStatusError) as excinfo:
+            with pytest.raises(httpx2.HTTPStatusError) as excinfo:
                 await pub.get_pointers(["myproject/main"])
 
     assert excinfo.value.response.status_code == 503
@@ -726,11 +726,11 @@ async def test_get_pointers_raises_when_result_lacks_values() -> None:
     kept answering in that shape.
     """
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"success": True, "result": {}})
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json={"success": True, "result": {}})
 
     with capture_logs() as logs:
-        publisher, client = _make_publisher(httpx.MockTransport(handler))
+        publisher, client = _make_publisher(httpx2.MockTransport(handler))
         async with client, publisher as pub:
             with pytest.raises(CloudflareKvReadError) as excinfo:
                 await pub.get_pointers(["myproject/main", "myproject/v1"])
@@ -749,12 +749,12 @@ async def test_get_pointers_raises_when_result_lacks_values() -> None:
 async def test_get_pointers_raises_when_values_is_not_an_object() -> None:
     """``result.values`` that is not a map cannot be read key by key."""
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
             200, json={"success": True, "result": {"values": []}}
         )
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         with pytest.raises(CloudflareKvReadError) as excinfo:
             await pub.get_pointers(["myproject/main"])
@@ -766,10 +766,10 @@ async def test_get_pointers_raises_when_values_is_not_an_object() -> None:
 async def test_get_pointers_raises_when_body_is_not_an_object() -> None:
     """A 2xx body that is not a JSON object is malformed, not empty."""
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=["not", "an", "object"])
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json=["not", "an", "object"])
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         with pytest.raises(CloudflareKvReadError) as excinfo:
             await pub.get_pointers(["myproject/main"])
@@ -786,10 +786,10 @@ async def test_get_pointers_raises_when_body_is_not_json() -> None:
     untyped ``ValueError`` with no namespace or key count attached.
     """
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, text="<html>maintenance</html>")
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, text="<html>maintenance</html>")
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         with pytest.raises(CloudflareKvReadError) as excinfo:
             await pub.get_pointers(["myproject/main"])
@@ -800,14 +800,14 @@ async def test_get_pointers_raises_when_body_is_not_json() -> None:
 @pytest.mark.asyncio
 async def test_get_pointers_malformed_body_reads_no_further_chunks() -> None:
     """The first malformed chunk takes the whole read with it."""
-    requests: list[httpx.Request] = []
+    requests: list[httpx2.Request] = []
     keys = [f"myproject/e{index}" for index in range(150)]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         requests.append(request)
-        return httpx.Response(200, json={"success": True})
+        return httpx2.Response(200, json={"success": True})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         with pytest.raises(CloudflareKvReadError) as excinfo:
             await pub.get_pointers(keys)
@@ -892,11 +892,11 @@ async def test_publish_sends_with_the_kv_timeout() -> None:
     """
     seen: dict[str, dict[str, float | None]] = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen["timeout"] = dict(request.extensions["timeout"])
-        return httpx.Response(200, json={"success": True})
+        return httpx2.Response(200, json={"success": True})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         await pub.publish(
             project_slug="myproject",
@@ -920,11 +920,11 @@ async def test_unpublish_sends_with_the_kv_timeout() -> None:
     """
     seen: dict[str, dict[str, float | None]] = {}
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         seen["timeout"] = dict(request.extensions["timeout"])
-        return httpx.Response(200, json={"success": True})
+        return httpx2.Response(200, json={"success": True})
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         await pub.unpublish(project_slug="myproject", edition_slug="main")
 
@@ -943,12 +943,12 @@ async def test_get_pointers_sends_every_chunk_with_the_kv_timeout() -> None:
     timeouts: list[dict[str, float | None]] = []
     keys = [f"myproject/e{index}" for index in range(150)]
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         timeouts.append(dict(request.extensions["timeout"]))
         body = json.loads(request.content)
-        return httpx.Response(200, json=_pointer_body(body["keys"]))
+        return httpx2.Response(200, json=_pointer_body(body["keys"]))
 
-    publisher, client = _make_publisher(httpx.MockTransport(handler))
+    publisher, client = _make_publisher(httpx2.MockTransport(handler))
     async with client, publisher as pub:
         pointers = await pub.get_pointers(keys)
 
@@ -966,21 +966,21 @@ async def test_get_pointers_retries_a_read_timeout_then_succeeds(
     """A ``bulk/get`` that times out once is retried, then read.
 
     This is the exact shape of the 2026-10-19 incident log: the retry
-    helper treats ``httpx.ReadTimeout`` as a transient transport error,
+    helper treats ``httpx2.ReadTimeout`` as a transient transport error,
     logs ``Retrying Cloudflare KV bulk read after transport error``,
     backs off, and sends the chunk again.
     """
     delays = _record_sleeps(monkeypatch)
     attempts: list[int] = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def handler(request: httpx2.Request) -> httpx2.Response:
         attempts.append(len(attempts) + 1)
         if len(attempts) == 1:
-            raise httpx.ReadTimeout("timed out", request=request)
-        return httpx.Response(200, json=_pointer_body(["myproject/main"]))
+            raise httpx2.ReadTimeout("timed out", request=request)
+        return httpx2.Response(200, json=_pointer_body(["myproject/main"]))
 
     with capture_logs() as logs:
-        publisher, client = _make_publisher(httpx.MockTransport(handler))
+        publisher, client = _make_publisher(httpx2.MockTransport(handler))
         async with client, publisher as pub:
             pointers = await pub.get_pointers(["myproject/main"])
 

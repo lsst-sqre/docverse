@@ -13,7 +13,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from safir.arq import MockArqQueue
@@ -101,7 +101,7 @@ async def _seed_stuck_child(
     return job.id
 
 
-def _make_ctx(http_client: httpx.AsyncClient) -> dict[str, Any]:
+def _make_ctx(http_client: httpx2.AsyncClient) -> dict[str, Any]:
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     return make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
@@ -124,7 +124,7 @@ async def test_reaper_fails_stuck_child_and_finalises_run(
             started_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await keeper_sync_reaper(ctx)
@@ -173,7 +173,7 @@ async def test_reaper_publishes_run_completed(
             started_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(
@@ -215,7 +215,7 @@ async def test_reaper_skips_runs_with_recent_activity(
             started_minutes_ago=0,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await keeper_sync_reaper(ctx)
@@ -320,7 +320,7 @@ async def test_reaper_handles_tier_cron_and_run_attributed_rows_together(
             created_minutes_ago=10,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await keeper_sync_reaper(ctx)
@@ -431,7 +431,7 @@ async def test_reaper_fails_abandoned_tier_cron_row(
             subject_label="phalanx",
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         result = await keeper_sync_reaper(ctx)
@@ -479,7 +479,7 @@ async def test_reaper_fails_abandoned_run_child_and_finalises_run(
             run_id=run_id,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await keeper_sync_reaper(ctx)
@@ -530,7 +530,7 @@ async def test_run_attributed_publish_row_reaped_only_by_keeper_sync(
             kind=JobKind.publish_edition,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await publish_edition_reaper(ctx)
@@ -624,7 +624,7 @@ async def test_reaper_fails_abandoned_discovery_and_fails_its_run(
             created_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -685,7 +685,7 @@ async def test_reaper_spares_row_whose_job_is_on_the_keeper_sync_queue(
     ``NULL`` (the legacy shape), so one tick exercises both the direct
     probe and the multi-queue fallback.
     """
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     live = await ctx["arq_queue"].enqueue(
         "keeper_sync_project", _queue_name=KEEPER_SYNC_QUEUE_NAME
@@ -758,7 +758,7 @@ async def test_reaper_backend_unreachable_skips_only_abandoned_sweeps(
             subject_label="squarebot",
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
 
     async def _explode(*args: Any, **kwargs: Any) -> None:
@@ -839,7 +839,7 @@ async def test_reaper_backend_stall_keeps_silent_and_orphan_reaps(
             subject_label="squarebot",
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     reached_backend = asyncio.Event()
 
@@ -897,7 +897,7 @@ async def test_reaper_logs_backend_job_id_and_matched_sweep(
             subject_label="phalanx",
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         with capture_logs() as captured:
@@ -967,7 +967,7 @@ async def test_reaper_finalises_each_distinct_parent_run(
             started_minutes_ago=600,
         )
 
-    http_client = httpx.AsyncClient()
+    http_client = httpx2.AsyncClient()
     ctx = _make_ctx(http_client)
     try:
         await keeper_sync_reaper(ctx)

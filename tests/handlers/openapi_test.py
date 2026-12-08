@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from fastapi.routing import APIRoute, iter_route_contexts
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 
 from docverse_server.handlers.params import (
     LTD_SLUG_MAX_LENGTH,

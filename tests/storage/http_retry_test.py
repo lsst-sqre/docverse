@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 
-import httpx
+import httpx2
 import pytest
 import structlog
 from structlog.testing import capture_logs
@@ -58,8 +58,8 @@ def _record_sleeps_on_a_clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
 
 
 def _sender(
-    *outcomes: httpx.Response | Exception,
-) -> tuple[Callable[[], Awaitable[httpx.Response]], list[int]]:
+    *outcomes: httpx2.Response | Exception,
+) -> tuple[Callable[[], Awaitable[httpx2.Response]], list[int]]:
     """Build a ``send`` callable that replays ``outcomes`` in order.
 
     Returns the callable alongside a list that grows by one entry per
@@ -67,7 +67,7 @@ def _sender(
     """
     attempts: list[int] = []
 
-    async def send() -> httpx.Response:
+    async def send() -> httpx2.Response:
         attempts.append(len(attempts) + 1)
         outcome = outcomes[len(attempts) - 1]
         if isinstance(outcome, Exception):
@@ -80,15 +80,15 @@ def _sender(
 @pytest.mark.parametrize(
     "error",
     [
-        httpx.WriteError("broken pipe"),
-        httpx.ReadError("connection reset by peer"),
-        httpx.ConnectError("connection refused"),
-        httpx.ReadTimeout("timed out"),
-        httpx.RemoteProtocolError("server disconnected"),
+        httpx2.WriteError("broken pipe"),
+        httpx2.ReadError("connection reset by peer"),
+        httpx2.ConnectError("connection refused"),
+        httpx2.ReadTimeout("timed out"),
+        httpx2.RemoteProtocolError("server disconnected"),
     ],
 )
 def test_retryable_transport_errors_cover_reset_connections(
-    error: httpx.HTTPError,
+    error: httpx2.HTTPError,
 ) -> None:
     """A TCP reset mid-PUT surfaces as WriteError/ReadError, not Connect.
 
@@ -101,12 +101,12 @@ def test_retryable_transport_errors_cover_reset_connections(
 @pytest.mark.parametrize(
     "error",
     [
-        httpx.LocalProtocolError("bad header on our side"),
-        httpx.UnsupportedProtocol("unknown scheme"),
+        httpx2.LocalProtocolError("bad header on our side"),
+        httpx2.UnsupportedProtocol("unknown scheme"),
     ],
 )
 def test_retryable_transport_errors_exclude_our_own_bugs(
-    error: httpx.HTTPError,
+    error: httpx2.HTTPError,
 ) -> None:
     """Client-side protocol mistakes must fail on the first attempt."""
     assert not isinstance(error, RETRYABLE_TRANSPORT_ERRORS)
@@ -136,7 +136,7 @@ def test_backoff_for_response_caps_long_retry_after() -> None:
     the publish coalescer's per-hostname lock, so an obedient five-minute
     wait would pin a connection and serialize a whole publish burst.
     """
-    response = httpx.Response(429, headers={"Retry-After": "300"})
+    response = httpx2.Response(429, headers={"Retry-After": "300"})
 
     delay = backoff_for_response(
         response,
@@ -150,7 +150,7 @@ def test_backoff_for_response_caps_long_retry_after() -> None:
 
 def test_backoff_for_response_honours_short_retry_after() -> None:
     """A ``Retry-After`` under the cap is used verbatim."""
-    response = httpx.Response(429, headers={"Retry-After": "3"})
+    response = httpx2.Response(429, headers={"Retry-After": "3"})
 
     delay = backoff_for_response(
         response,
@@ -180,7 +180,7 @@ def test_backoff_for_response_honours_caller_max_backoff() -> None:
     otherwise the whole retry budget burns inside the same rate-limit
     window and every project in a tier tick fails its sync.
     """
-    response = httpx.Response(429, headers={"Retry-After": "60"})
+    response = httpx2.Response(429, headers={"Retry-After": "60"})
 
     delay = backoff_for_response(
         response,
@@ -195,7 +195,7 @@ def test_backoff_for_response_honours_caller_max_backoff() -> None:
 
 def test_backoff_for_response_caps_at_caller_max_backoff() -> None:
     """An override raises the ceiling; it never removes it."""
-    response = httpx.Response(429, headers={"Retry-After": "9999"})
+    response = httpx2.Response(429, headers={"Retry-After": "9999"})
 
     delay = backoff_for_response(
         response,
@@ -210,7 +210,7 @@ def test_backoff_for_response_caps_at_caller_max_backoff() -> None:
 
 def test_backoff_for_response_clamps_negative_retry_after() -> None:
     """A nonsense negative ``Retry-After`` never becomes a negative sleep."""
-    response = httpx.Response(503, headers={"Retry-After": "-5"})
+    response = httpx2.Response(503, headers={"Retry-After": "-5"})
 
     delay = backoff_for_response(
         response,
@@ -225,7 +225,7 @@ def test_backoff_for_response_clamps_negative_retry_after() -> None:
 @pytest.mark.asyncio
 async def test_retry_request_returns_a_first_attempt_success() -> None:
     """A healthy call costs exactly one attempt and no sleeping."""
-    send, attempts = _sender(httpx.Response(200))
+    send, attempts = _sender(httpx2.Response(200))
 
     outcome = await retry_request(
         send,
@@ -244,9 +244,9 @@ async def test_retry_request_returns_a_first_attempt_success() -> None:
 async def test_retry_request_retries_a_retryable_status() -> None:
     """A 429 is retried and the eventual success is what comes back."""
     send, attempts = _sender(
-        httpx.Response(429),
-        httpx.Response(503),
-        httpx.Response(200),
+        httpx2.Response(429),
+        httpx2.Response(503),
+        httpx2.Response(200),
     )
 
     outcome = await retry_request(
@@ -269,7 +269,7 @@ async def test_retry_request_returns_the_exhausted_response() -> None:
     purge error, an ``LtdClientError`` — so the loop hands the terminal
     response back rather than choosing one of those for them.
     """
-    send, attempts = _sender(*[httpx.Response(500) for _ in range(3)])
+    send, attempts = _sender(*[httpx2.Response(500) for _ in range(3)])
 
     outcome = await retry_request(
         send,
@@ -287,7 +287,7 @@ async def test_retry_request_returns_the_exhausted_response() -> None:
 @pytest.mark.asyncio
 async def test_retry_request_does_not_retry_a_client_error() -> None:
     """A 403 is a bad token; another attempt cannot fix it."""
-    send, attempts = _sender(httpx.Response(403), httpx.Response(200))
+    send, attempts = _sender(httpx2.Response(403), httpx2.Response(200))
 
     outcome = await retry_request(
         send,
@@ -305,8 +305,8 @@ async def test_retry_request_does_not_retry_a_client_error() -> None:
 async def test_retry_request_retries_transport_failures() -> None:
     """A dropped connection shares the status path's attempt budget."""
     send, attempts = _sender(
-        httpx.ConnectError("connection refused"),
-        httpx.Response(200),
+        httpx2.ConnectError("connection refused"),
+        httpx2.Response(200),
     )
 
     outcome = await retry_request(
@@ -322,16 +322,16 @@ async def test_retry_request_retries_transport_failures() -> None:
 
 @pytest.mark.asyncio
 async def test_retry_request_reraises_an_exhausted_transport_failure() -> None:
-    """The original ``httpx`` error escapes so callers can wrap it.
+    """The original ``httpx2`` error escapes so callers can wrap it.
 
     Re-raising rather than translating keeps each caller's ``__cause__``
     chain pointing at the real transport failure.
     """
     send, attempts = _sender(
-        *[httpx.ConnectError("connection refused") for _ in range(3)]
+        *[httpx2.ConnectError("connection refused") for _ in range(3)]
     )
 
-    with pytest.raises(httpx.ConnectError):
+    with pytest.raises(httpx2.ConnectError):
         await retry_request(
             send,
             operation="test call",
@@ -352,11 +352,11 @@ async def test_retry_request_fails_fast_on_our_own_protocol_bugs() -> None:
     to surface on the first one.
     """
     send, attempts = _sender(
-        httpx.UnsupportedProtocol("unknown scheme"),
-        httpx.Response(200),
+        httpx2.UnsupportedProtocol("unknown scheme"),
+        httpx2.Response(200),
     )
 
-    with pytest.raises(httpx.UnsupportedProtocol):
+    with pytest.raises(httpx2.UnsupportedProtocol):
         await retry_request(
             send,
             operation="test call",
@@ -370,7 +370,7 @@ async def test_retry_request_fails_fast_on_our_own_protocol_bugs() -> None:
 @pytest.mark.asyncio
 async def test_retry_request_clamps_a_nonsense_attempt_budget() -> None:
     """A budget below 1 degrades to "try once", never to a silent no-op."""
-    send, attempts = _sender(httpx.Response(200))
+    send, attempts = _sender(httpx2.Response(200))
 
     outcome = await retry_request(
         send,
@@ -391,8 +391,8 @@ async def test_retry_request_honours_retry_after(
     """A server's ``Retry-After`` wins over the computed backoff."""
     delays = _record_sleeps(monkeypatch)
     send, _ = _sender(
-        httpx.Response(429, headers={"Retry-After": "7"}),
-        httpx.Response(200),
+        httpx2.Response(429, headers={"Retry-After": "7"}),
+        httpx2.Response(200),
     )
 
     await retry_request(
@@ -412,8 +412,8 @@ async def test_retry_request_honours_a_raised_backoff_ceiling(
     """A caller blocking nothing can ride out a long rate-limit window."""
     delays = _record_sleeps(monkeypatch)
     send, _ = _sender(
-        httpx.Response(429, headers={"Retry-After": "60"}),
-        httpx.Response(200),
+        httpx2.Response(429, headers={"Retry-After": "60"}),
+        httpx2.Response(200),
     )
 
     await retry_request(
@@ -438,15 +438,15 @@ async def test_retry_request_logs_each_retry_with_its_operation(
     throttled — the signal an operator needs before it becomes an outage.
 
     The transport line has to say what failed and for how long even when
-    the exception has no message: ``str(httpx.ConnectTimeout())`` is the
+    the exception has no message: ``str(httpx2.ConnectTimeout())`` is the
     empty string, so it logs the repr, and reports the time spent since
     the first attempt alongside the attempt count and the coming delay.
     """
     _record_sleeps_on_a_clock(monkeypatch)
     send, _ = _sender(
-        httpx.Response(429),
-        httpx.ConnectTimeout(""),
-        httpx.Response(200),
+        httpx2.Response(429),
+        httpx2.ConnectTimeout(""),
+        httpx2.Response(200),
     )
 
     with capture_logs() as logs:
@@ -482,8 +482,8 @@ async def test_retry_request_adds_caller_context_to_retry_logs() -> None:
     "we publish too fast" and "our token expired".
     """
     send, _ = _sender(
-        httpx.Response(429, json={"errors": [{"code": 1134}]}),
-        httpx.Response(200),
+        httpx2.Response(429, json={"errors": [{"code": 1134}]}),
+        httpx2.Response(200),
     )
 
     with capture_logs() as logs:
@@ -504,11 +504,11 @@ async def test_retry_request_adds_caller_context_to_retry_logs() -> None:
     assert warnings[0]["error_codes"] == [1134]
 
 
-def _status_error(status_code: int) -> httpx.HTTPStatusError:
+def _status_error(status_code: int) -> httpx2.HTTPStatusError:
     """Build the error ``raise_for_status`` gives for ``status_code``."""
-    request = httpx.Request("PUT", "https://r2.example/key")
-    response = httpx.Response(status_code, request=request)
-    return httpx.HTTPStatusError(
+    request = httpx2.Request("PUT", "https://r2.example/key")
+    response = httpx2.Response(status_code, request=request)
+    return httpx2.HTTPStatusError(
         f"status {status_code}", request=request, response=response
     )
 
@@ -516,14 +516,14 @@ def _status_error(status_code: int) -> httpx.HTTPStatusError:
 @pytest.mark.parametrize(
     ("exc", "exhausted"),
     [
-        (httpx.ConnectTimeout(""), True),
-        (httpx.WriteError("connection reset"), True),
-        (httpx.RemoteProtocolError("peer closed"), True),
+        (httpx2.ConnectTimeout(""), True),
+        (httpx2.WriteError("connection reset"), True),
+        (httpx2.RemoteProtocolError("peer closed"), True),
         (_status_error(503), True),
         (_status_error(429), True),
         (_status_error(403), False),
         (_status_error(301), False),
-        (httpx.LocalProtocolError("bad header"), False),
+        (httpx2.LocalProtocolError("bad header"), False),
         (RuntimeError("AccessDenied"), False),
     ],
 )

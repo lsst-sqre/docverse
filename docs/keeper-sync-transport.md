@@ -43,7 +43,7 @@ of a closed connection through a 120 s TIME_WAIT. NAT logs showed
 `DROPPED` allocations from the node running the sync worker to R2
 starting 80 s into the run, 1.5k to 2.1k a minute through the storm,
 and none during a single-project refresh. The copy client then allowed
-90 connections but kept only 16 of them alive, and httpcore closes an
+90 connections but kept only 16 of them alive, and httpcore2 closes an
 idle connection whenever the pool holds more connections in total than
 its keepalive limit. With 80 PUTs in flight, nearly every finished
 PUT's connection was torn down, the next object re-dialled TCP and TLS,
@@ -174,8 +174,8 @@ only after the NAT allocation, never ahead of it.
 
 Every presigned PUT of a copied object runs through `retry_request`,
 the retry loop the storage clients share. A transport failure (any
-`httpx.TimeoutException`, an `httpx.NetworkError` such as a connection
-refused or reset mid-body, or an `httpx.RemoteProtocolError`) and a
+`httpx2.TimeoutException`, an `httpx2.NetworkError` such as a connection
+refused or reset mid-body, or an `httpx2.RemoteProtocolError`) and a
 retryable status (`429`, `500`, `502`, `503`, `504`) draw on the same
 budget. Any other status, such as a `403` from a revoked credential or
 a redirect, fails on its first attempt, because another attempt would
@@ -215,11 +215,11 @@ failed this way.
 
 Presigned PUTs of copied objects, of the files `build_processing`
 unpacks from an upload, and of the files `dashboard_build` renders, go
-over a dedicated `httpx.AsyncClient`, and nothing else does. Every worker process opens
+over a dedicated `httpx2.AsyncClient`, and nothing else does. Every worker process opens
 it at startup next to the shared client and the LTD API client
 (`ctx["copy_http_client"]` next to `ctx["http_client"]` and
 `ctx["ltd_http_client"]`), and `shutdown` closes all three. The shared
-client keeps httpx's defaults (5 s timeouts, 100 connections, 20 kept
+client keeps HTTPX2's defaults (5 s timeouts, 100 connections, 20 kept
 alive) and carries run discovery, GitHub, Cloudflare KV and CDN purges.
 Cloudflare KV calls use that pool but override its 5 s timeout on each
 request with `CLOUDFLARE_KV_HTTP_TIMEOUT` (30 s read), because KV's
@@ -287,7 +287,7 @@ does not take, manages its own pool.
 | `write` | 60 s | Sending one whole object body; a large build asset can take longer than 5 s to send from a busy pod. |
 | `pool` | 30 s | Waiting for a free connection. The upload cap keeps PUTs below the pool's size, so this wait should not happen; if it does, a long wait beats failing an attempt that never reached R2. |
 
-Every one of them raises a subclass of `httpx.TimeoutException`, so
+Every one of them raises a subclass of `httpx2.TimeoutException`, so
 each expiry is a retryable transport failure that spends one attempt of
 the per-object budget.
 
@@ -308,12 +308,12 @@ the per-object budget.
   being torn down after a failed attempt while its retry opens a
   replacement.
 - `max_keepalive_connections` equals `max_connections`, so every
-  connection the pool opens is kept alive. httpcore closes an idle
+  connection the pool opens is kept alive. httpcore2 closes an idle
   connection whenever the pool holds more connections than this, so a
   lower value tears a connection down after almost every PUT of a burst
   and the next object re-dials R2.
 - `keepalive_expiry` keeps an idle connection open for a minute rather
-  than httpx's default 5 s, so the pool stays warm between builds.
+  than HTTPX2's default 5 s, so the pool stays warm between builds.
 
 The timeouts, the headroom and the keepalive expiry are constants, not
 configuration: they bound transport behaviour an operator has no reason
@@ -372,7 +372,7 @@ it changes no connection count. See
 
 Calls to the LTD Keeper API, the product and edition GETs the tier
 crons and every `keeper_sync_project` job make, go over a third
-dedicated `httpx.AsyncClient`. Each worker process opens it at startup
+dedicated `httpx2.AsyncClient`. Each worker process opens it at startup
 (`ctx["ltd_http_client"]`) and `shutdown` closes it.
 `WorkerFactoryBuilder` hands it to every job's `Factory`, and
 `Factory.create_ltd_client` builds each `LtdClient` over it.
@@ -394,7 +394,7 @@ lost, but every failure reached Sentry (#801).
 | --- | --- | --- |
 | `max_connections` | `LTD_HTTP_MAX_CONNECTIONS` (16) | Caps the process's concurrent GETs to LTD. Two edition listings run at full fan-out; any further call queues. |
 | `max_keepalive_connections` | Same as `max_connections` | Every connection the pool opens is reused, for the reason given in [Connection pool](#connection-pool). |
-| `keepalive_expiry` | `LTD_HTTP_KEEPALIVE_EXPIRY_SECONDS` (60 s) | Keeps the pool warm across the gaps between a tick's jobs, where httpx's default 5 s would re-dial LTD for each one. |
+| `keepalive_expiry` | `LTD_HTTP_KEEPALIVE_EXPIRY_SECONDS` (60 s) | Keeps the pool warm across the gaps between a tick's jobs, where HTTPX2's default 5 s would re-dial LTD for each one. |
 | `connect`, `read`, `write` | 5 s | Unchanged from the shared client. |
 | `pool` | None | A call past the cap waits for a connection instead of failing. |
 
@@ -406,7 +406,7 @@ is below that.
 
 The pool timeout is off (`pool=None`) so that the cap queues callers
 rather than failing them. With a pool timeout, a GET that waited too
-long for a connection would raise `httpx.PoolTimeout`, which
+long for a connection would raise `httpx2.PoolTimeout`, which
 `LtdClient`'s retry loop treats as a transport failure and spends an
 attempt on, although the request never left the process. Every LTD GET
 reads its whole response, so a connection returns to the pool as soon
@@ -430,8 +430,8 @@ does not count. If the exception, or anything on its explicit
 `__cause__` chain, is a retryable transport error from either end of
 the copy, the service re-runs it:
 
-- **R2 upload:** `httpx.TimeoutException`, `httpx.NetworkError` or
-  `httpx.RemoteProtocolError`, once the object has spent its whole
+- **R2 upload:** `httpx2.TimeoutException`, `httpx2.NetworkError` or
+  `httpx2.RemoteProtocolError`, once the object has spent its whole
   per-object budget.
 - **LTD download:** `botocore.exceptions.ConnectionError` (the parent
   of `EndpointConnectionError`, `ConnectTimeoutError`,
@@ -464,7 +464,7 @@ before the retry existed:
   reads are denied on;
 - a botocore `ClientError` from the LTD side of the copy, **including**
   a throttling `SlowDown` or other `503`, and a `NoSuchKey`;
-- an `httpx.HTTPStatusError`, **including** an upload that spent its
+- an `httpx2.HTTPStatusError`, **including** an upload that spent its
   whole budget on `429`/`5xx`.
 
 The build-level retry is for either end being unreachable, not for it
@@ -629,11 +629,11 @@ and the retry log line's `error_type` names the botocore class.
 whether the budget or the outage was too short: a transport failure
 with `attempts=6` and `elapsed_seconds` near 75 is an object that tried
 for the full ride-out. `error` carries the exception's `repr` because
-`str(httpx.ConnectTimeout())` is the empty string. Before PRD #685 that
+`str(httpx2.ConnectTimeout())` is the empty string. Before PRD #685 that
 field was logged as `error=""`.
 
 On `Retrying build copy after transport error`, `error_type` says
-which end of the copy failed: an httpx class such as `ConnectTimeout`
+which end of the copy failed: an HTTPX2 class such as `ConnectTimeout`
 or `ReadError` is the R2 upload, and a botocore class such as
 `ReadTimeoutError`, `EndpointConnectionError` or
 `ConnectionClosedError` is the LTD listing or download.

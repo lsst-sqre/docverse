@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from urllib.parse import urlparse
 
-import httpx
+import httpx2
 import structlog
 
 from .client import LtdProductsError
@@ -39,7 +39,7 @@ class LtdProductsClient:
     def __init__(
         self,
         *,
-        http_client: httpx.AsyncClient,
+        http_client: httpx2.AsyncClient,
         base_url: str,
         logger: structlog.stdlib.BoundLogger,
     ) -> None:
@@ -71,14 +71,14 @@ class LtdProductsClient:
         try:
             response = await self._http_client.get(url)
             response.raise_for_status()
-        except httpx.HTTPStatusError as exc:
+        except httpx2.HTTPStatusError as exc:
             raise LtdProductsError(
                 url=url,
                 method="GET",
                 status_code=exc.response.status_code,
                 body=exc.response.text,
             ) from exc
-        except httpx.HTTPError as exc:
+        except httpx2.HTTPError as exc:
             raise LtdProductsError(
                 url=url,
                 method="GET",
@@ -94,7 +94,7 @@ class LtdProductsClient:
         return slugs
 
 
-def _parse_product_slugs(*, url: str, response: httpx.Response) -> list[str]:
+def _parse_product_slugs(*, url: str, response: httpx2.Response) -> list[str]:
     """Extract the slug list from a 2xx ``/products/`` response.
 
     Validates the payload shape before trusting it. LTD answering 200
@@ -161,7 +161,7 @@ def _parse_product_slugs(*, url: str, response: httpx.Response) -> list[str]:
 
 
 def _malformed(
-    *, url: str, response: httpx.Response, detail: str
+    *, url: str, response: httpx2.Response, detail: str
 ) -> LtdProductsError:
     """Build the malformed-listing error for a 2xx with a bad body."""
     return LtdProductsError(

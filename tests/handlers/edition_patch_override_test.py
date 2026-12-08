@@ -6,7 +6,7 @@ from datetime import datetime
 
 import pytest
 import structlog
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 from safir.arq import MockArqQueue
 from safir.dependencies.arq import arq_dependency
 from safir.metrics import MockEventPublisher
