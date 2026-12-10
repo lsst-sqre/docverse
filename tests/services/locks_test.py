@@ -167,10 +167,10 @@ def test_build_processing_label_without_alternate_name_is_unchanged() -> None:
 def test_build_processing_alternate_name_scopes_lock_id() -> None:
     """Each alternate name of a ref is its own lock, as is having none.
 
-    Builds of one ref under different alternate names publish different
-    editions and are not each other's supersession scope, so they must
-    not serialize behind one lock. The alternate-scoped id is pinned
-    like the others: worker replicas must agree on it.
+    Builds of one ref under different alternate names are not each
+    other's supersession scope, so they must not serialize behind one
+    lock. The alternate-scoped id is pinned like the others: worker
+    replicas must agree on it.
     """
     plain = LockKey.for_build_processing(1, 2, "main")
     usdf = LockKey.for_build_processing(

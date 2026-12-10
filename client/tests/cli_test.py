@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -102,12 +103,35 @@ def _setup_routes(
         )
 
 
+def _split_stream_runner() -> CliRunner:
+    """Make a runner that captures stderr apart from stdout.
+
+    Click 8.2 always captures stderr separately and removed the
+    ``mix_stderr`` argument, while older Click mixes stderr into stdout
+    unless ``mix_stderr=False``, and its ``result.stderr`` raises
+    ``ValueError`` otherwise. The client supports ``click>=8``, so pass
+    the argument only where this Click accepts it. Read ``result.stdout``
+    and ``result.stderr`` from such a run, not ``result.output``, which
+    holds both streams on Click 8.2 and only stdout before it.
+    """
+    if "mix_stderr" not in inspect.signature(CliRunner).parameters:
+        return CliRunner()
+    kwargs: dict[str, Any] = {"mix_stderr": False}
+    return CliRunner(**kwargs)
+
+
 def _invoke(
     source_dir: Path,
     extra_args: list[str] | None = None,
+    *,
+    split_streams: bool = False,
 ) -> Any:
-    """Invoke the upload command with standard options."""
-    runner = CliRunner()
+    """Invoke the upload command with standard options.
+
+    With ``split_streams``, the run captures stderr apart from stdout on
+    every supported Click (see :func:`_split_stream_runner`).
+    """
+    runner = _split_stream_runner() if split_streams else CliRunner()
     args = [
         "upload",
         "--org",
@@ -171,12 +195,14 @@ def test_upload_warns_when_build_was_superseded(tmp_path: Path) -> None:
             },
         )
         with patch("docverse._client.asyncio.sleep"):
-            result = _invoke(source)
+            result = _invoke(source, split_streams=True)
 
     assert result.exit_code == 0
     assert "superseded by a newer build" in result.stderr
     assert "not published" in result.stderr
-    assert "Build processing complete" not in result.output
+    assert "superseded by a newer build" not in result.stdout
+    assert "Build processing complete" not in result.stdout
+    assert "Build processing complete" not in result.stderr
 
 
 def test_upload_published_build_prints_no_superseded_warning(
@@ -201,11 +227,12 @@ def test_upload_published_build_prints_no_superseded_warning(
             },
         )
         with patch("docverse._client.asyncio.sleep"):
-            result = _invoke(source)
+            result = _invoke(source, split_streams=True)
 
     assert result.exit_code == 0
     assert "Build processing complete" in result.stdout
-    assert "superseded" not in result.output
+    assert "superseded" not in result.stdout
+    assert "superseded" not in result.stderr
 
 
 def test_upload_cancelled(tmp_path: Path) -> None:
@@ -217,10 +244,11 @@ def test_upload_cancelled(tmp_path: Path) -> None:
     with respx.mock(using="httpcore2") as router:
         _setup_routes(router, job_overrides={"status": JobStatus.cancelled})
         with patch("docverse._client.asyncio.sleep"):
-            result = _invoke(source)
+            result = _invoke(source, split_streams=True)
 
     assert result.exit_code == 2
     assert "cancelled" in result.stderr
+    assert "Build processing was cancelled" not in result.stdout
 
 
 def test_upload_no_wait(tmp_path: Path) -> None:

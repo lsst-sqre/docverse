@@ -2058,13 +2058,13 @@ async def test_build_processing_other_alternate_name_does_not_supersede(
     """Builds of one ref under different alternate names both publish.
 
     Each alternate name — and the absence of one — is its own
-    supersession scope, because each publishes its own edition. The
-    older build is run first, while the newer one in the other scope is
-    already on the ref: the ref-wide guard took that newer id as a
-    supersession and retired the older build unpublished, which is how
-    six of rsp.lsst.io's eight parallel environment uploads ended
-    ``superseded``. Now both complete, and each edition points at the
-    build of its own scope.
+    supersession scope, because each is tracked by its own ``git_ref``
+    or ``alternate_git_ref`` edition. The older build is run first,
+    while the newer one in the other scope is already on the ref: the
+    ref-wide guard took that newer id as a supersession and retired the
+    older build unpublished, which is how six of rsp.lsst.io's eight
+    parallel environment uploads ended ``superseded``. Now both
+    complete, and each edition points at the build of its own scope.
     """
     org, project, older, newer = await _stage_two_builds_on_main(
         db_session,

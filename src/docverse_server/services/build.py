@@ -247,11 +247,11 @@ class BuildService:
         newer live build for the same ``(project, git_ref,
         alternate_name)`` simply took over before this one was
         processed. A newer build of the same ref under another alternate
-        name (or with none) publishes a different edition and does not
-        supersede it. The ``build_processing``
-        stale-skip path calls this in the same transaction that
-        completes the build's queue job, so a skipped build never stays
-        stranded in ``processing`` with no worker on it.
+        name (or with none) is in another scope and does not supersede
+        it. The ``build_processing`` stale-skip path calls this in the
+        same transaction that completes the build's queue job, so a
+        skipped build never stays stranded in ``processing`` with no
+        worker on it.
         """
         build = await self._store.transition_status(
             build_id=build_id,

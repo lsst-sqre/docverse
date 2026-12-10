@@ -200,8 +200,9 @@ class _StaleGuardOutcome(Enum):
     """This build is live and the newest in its supersession scope.
 
     The scope is ``(project, git_ref, alternate_name)``: builds of one
-    ref under different alternate names (or one with none) publish
-    different editions, so none of them supersedes another.
+    ref under different alternate names (or one with none) are tracked
+    by different ``git_ref`` and ``alternate_git_ref`` editions, so none
+    of them supersedes another.
     """
 
     stale_skipped = auto()
@@ -535,8 +536,8 @@ async def _guard_stale_build(
     supersession checks in one scope cannot race: only the newest build
     in the scope does any work; any older build in it observes a higher
     latest id and skips. A newer build of the same ref under another
-    alternate name (or with none) is not a supersession, since it
-    publishes a different edition, and holds a different lock.
+    alternate name (or with none) is not a supersession, and holds a
+    different lock.
 
     The build is re-read here rather than reused from the pre-lock read,
     because the whole point of the deletion check is to see writes that

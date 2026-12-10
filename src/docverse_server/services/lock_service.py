@@ -108,8 +108,8 @@ class LockKey:
         Serializes builds sharing the same
         ``(org, project, git_ref, alternate_name)`` — the scope the
         worker's stale-build guard decides supersession in. Builds of one
-        ref under different alternate names (or one with none) publish
-        different editions, so they take different locks and process in
+        ref under different alternate names (or one with none) are in
+        different scopes, so they take different locks and process in
         parallel.
 
         The alternate name is hashed in, and named in the label, only

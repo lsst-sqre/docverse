@@ -407,11 +407,17 @@ class BuildStore:
         other builds with no alternate name, and a build with alternate
         name ``X`` only with other builds named ``X``. One ref can carry
         several deployment variants — rsp.lsst.io publishes one edition
-        per environment from ``main`` — and each variant publishes its
-        own edition, so a newer build of one variant must not retire a
-        build of another. Matching on the ref alone did exactly that:
-        parallel uploads of eight variants left six ``superseded`` and
-        never published.
+        per environment from ``main`` — and each variant is tracked by
+        its own ``git_ref`` or ``alternate_git_ref`` edition, so a newer
+        build of one variant must not retire a build of another. Matching
+        on the ref alone did exactly that: parallel uploads of eight
+        variants left six ``superseded`` and never published.
+
+        Version-tracking editions (``semver_*``, ``eups_*``,
+        ``lsst_doc``) still match a build on its git ref alone, so builds
+        of one release tag under different alternate names can reach the
+        same such edition; as equal versions are accepted, the last build
+        to take the ``EDITION_UPDATE`` lock wins it.
 
         Counting deleted rows (the original f9ab830 rule) was meant to
         stop a deletion mid-processing from making a superseded build

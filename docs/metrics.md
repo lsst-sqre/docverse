@@ -356,8 +356,8 @@ The `build_processing` worker finished a build, at any of its three
 terminal outcomes: a successful unpack and upload, a failure, and a
 stale build skipped because a newer build for the same project, Git
 ref and alternate name superseded it. Builds of one ref under different
-alternate names, or one with an alternate name and one without, publish
-different editions and do not supersede each other.
+alternate names, or one with an alternate name and one without, do not
+supersede each other.
 
 | Field | Type | Stored as | Meaning |
 | --- | --- | --- | --- |
