@@ -170,6 +170,17 @@ class BuildProcessingProgress(BaseModel):
         ),
     )
 
+    stale_skipped: bool | None = Field(
+        default=None,
+        description=(
+            "``True`` when a newer build for the same project, Git ref and"
+            " alternate name superseded this build before it was"
+            " published, so it was marked ``superseded`` instead. The job"
+            " still ends ``completed``, because nothing was wrong with the"
+            " build itself."
+        ),
+    )
+
     retired_status: RetiredBuildStatus | None = Field(
         default=None,
         description=(
@@ -190,11 +201,11 @@ class BuildProcessingProgress(BaseModel):
 
         Every field is *declared* (and ``__get_pydantic_json_schema__``
         keeps them in the serialization-mode schema), but a non-build job
-        validated into this model leaves the eight build-specific typed
-        fields ``None``. Dropping them at serialization time keeps a
-        non-build job's ``progress`` to its real keys (e.g. ``message`` plus
-        its ``extra='allow'`` extras) instead of leaking eight ``null`` keys,
-        while a build job still emits every field it actually set.
+        validated into this model leaves every build-specific typed field
+        ``None``. Dropping them at serialization time keeps a non-build
+        job's ``progress`` to its real keys (e.g. ``message`` plus its
+        ``extra='allow'`` extras) instead of leaking a ``null`` key per
+        field, while a build job still emits every field it actually set.
         """
         return {k: v for k, v in handler(self).items() if v is not None}
 
@@ -211,7 +222,7 @@ class BuildProcessingProgress(BaseModel):
         ``{type: object, additionalProperties: true}``. FastAPI builds
         response-model schemas in serialization mode, so the generated
         OpenAPI / api-types would regress ``progress`` back to a free-form
-        object with none of the nine typed fields. Dropping the
+        object with none of the typed fields. Dropping the
         model-level serializer from the core schema before generating
         restores the declared fields; runtime drop-``None`` serialization
         is unaffected (it runs off the compiled serializer, not this).

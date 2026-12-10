@@ -143,6 +143,86 @@ def test_upload_success(tmp_path: Path) -> None:
     assert "Build processing complete" in result.output
 
 
+def test_upload_warns_when_build_was_superseded(tmp_path: Path) -> None:
+    """A stale-skipped job warns on stderr that nothing was published.
+
+    The server completes a superseded build's job as ``completed`` with
+    ``progress.stale_skipped``, so the job status alone reads as a
+    publish. Supersession is a legitimate outcome of back-to-back pushes,
+    so the command still exits 0.
+    """
+    source = tmp_path / "docs"
+    source.mkdir()
+    (source / "index.html").write_text("<h1>Hello</h1>")
+
+    with respx.mock(using="httpcore2") as router:
+        _setup_routes(
+            router,
+            job_overrides={
+                "status": "completed",
+                "phase": "complete",
+                "progress": {
+                    "message": (
+                        "Stale build skipped; superseded by build id 42"
+                    ),
+                    "stale_skipped": True,
+                    "latest_build_id": 42,
+                },
+            },
+        )
+        with patch("docverse._client.asyncio.sleep"):
+            result = _invoke(source)
+
+    assert result.exit_code == 0
+    assert "superseded by a newer build" in result.stderr
+    assert "not published" in result.stderr
+    assert "Build processing complete" not in result.output
+
+
+def test_upload_published_build_prints_no_superseded_warning(
+    tmp_path: Path,
+) -> None:
+    """A normally completed build job reports completion, not supersession."""
+    source = tmp_path / "docs"
+    source.mkdir()
+    (source / "index.html").write_text("<h1>Hello</h1>")
+
+    with respx.mock(using="httpcore2") as router:
+        _setup_routes(
+            router,
+            job_overrides={
+                "status": "completed",
+                "phase": "complete",
+                "progress": {
+                    "message": "Build processing complete",
+                    "object_count": 1,
+                    "editions_updated": [{"slug": "__main"}],
+                },
+            },
+        )
+        with patch("docverse._client.asyncio.sleep"):
+            result = _invoke(source)
+
+    assert result.exit_code == 0
+    assert "Build processing complete" in result.stdout
+    assert "superseded" not in result.output
+
+
+def test_upload_cancelled(tmp_path: Path) -> None:
+    """Job returns cancelled: exit code 2."""
+    source = tmp_path / "docs"
+    source.mkdir()
+    (source / "index.html").write_text("<h1>Hello</h1>")
+
+    with respx.mock(using="httpcore2") as router:
+        _setup_routes(router, job_overrides={"status": JobStatus.cancelled})
+        with patch("docverse._client.asyncio.sleep"):
+            result = _invoke(source)
+
+    assert result.exit_code == 2
+    assert "cancelled" in result.stderr
+
+
 def test_upload_no_wait(tmp_path: Path) -> None:
     """With --no-wait: exit 0, no job polling."""
     source = tmp_path / "docs"

@@ -93,6 +93,7 @@ _BUILD_KEYS = (
     "publish_jobs",
     "edition_tracking_error",
     "deleted_skipped",
+    "stale_skipped",
     "retired_status",
 )
 
@@ -160,6 +161,30 @@ def test_deleted_skip_progress_is_typed() -> None:
     assert dumped["deleted_skipped"] is True
 
 
+def test_stale_skip_progress_is_typed() -> None:
+    """The stale-build skip's progress round-trips as a typed field.
+
+    ``build_processing`` writes ``stale_skipped`` when a newer build in
+    the same project, Git ref and alternate name supersedes this one
+    before it is published. Declaring the flag lets ``docverse upload``
+    read it without digging through extras, and puts it in the generated
+    OpenAPI so a caller can tell a superseded build from a real publish.
+    """
+    progress = BuildProcessingProgress.model_validate(
+        {
+            "message": "Stale build skipped; superseded by build id 42",
+            "stale_skipped": True,
+            "latest_build_id": 42,
+        }
+    )
+
+    assert progress.stale_skipped is True
+    assert "stale_skipped" in BuildProcessingProgress.model_fields
+    schema = BuildProcessingProgress.model_json_schema(mode="serialization")
+    assert "stale_skipped" in schema["properties"]
+    assert progress.model_dump(mode="json")["stale_skipped"] is True
+
+
 def test_retired_status_progress_is_typed() -> None:
     """A mid-upload close-out's ``retired_status`` parses into the enum.
 
@@ -216,7 +241,7 @@ def test_retired_build_status_is_build_status_plus_missing() -> None:
 
 
 def test_build_processing_progress_allows_extra_keys() -> None:
-    """Unknown keys (e.g. stale_skipped) survive via ``extra='allow'``."""
+    """Unknown keys (e.g. latest_build_id) survive via ``extra='allow'``."""
     progress = BuildProcessingProgress.model_validate(
         {
             "message": "Stale build skipped",
@@ -225,8 +250,8 @@ def test_build_processing_progress_allows_extra_keys() -> None:
         }
     )
 
+    assert "latest_build_id" not in BuildProcessingProgress.model_fields
     dumped = progress.model_dump(exclude_none=True)
-    assert dumped["stale_skipped"] is True
     assert dumped["latest_build_id"] == 42
 
 

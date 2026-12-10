@@ -111,8 +111,8 @@ class RetiredBuildStatus(StrEnum):
     - ``failed`` — the stranded-build sweep or the silent-job reaper
       failed it, usually because the upload ran past the reaper
       threshold.
-    - ``superseded`` — a newer build for the same ``(project, git_ref)``
-      took over.
+    - ``superseded`` — a newer build for the same project, Git ref and
+      alternate name (``(project, git_ref, alternate_name)``) took over.
     - ``missing`` — the row was gone by the time the worker looked.
 
     This is :class:`~docverse.models.BuildStatus` plus ``missing``, and

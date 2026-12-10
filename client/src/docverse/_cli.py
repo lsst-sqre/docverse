@@ -16,6 +16,7 @@ from ._annotations import detect_github_actions_annotations, merge_annotations
 from ._client import DocverseClient
 from ._exceptions import BuildProcessingError, DocverseClientError
 from ._tar import Tarball, create_tarball
+from .models.queue import BuildProcessingProgress, QueueJob
 from .models.queue_enums import JobStatus
 
 __all__ = ["main"]
@@ -364,6 +365,20 @@ def _create_upload_tarball(source_dir: Path) -> Tarball:
     return tarball
 
 
+def _was_stale_skipped(job: QueueJob) -> bool:
+    """Whether a finished build job retired its build as superseded.
+
+    The server completes such a job as ``completed`` — nothing was wrong
+    with the build — and flags it with ``progress.stale_skipped``, so the
+    status alone cannot tell it apart from a publish.
+    """
+    progress = job.progress
+    return (
+        isinstance(progress, BuildProcessingProgress)
+        and progress.stale_skipped is True
+    )
+
+
 async def _upload_async(
     *,
     org: str,
@@ -436,6 +451,12 @@ async def _upload_async(
             elif job.status == JobStatus.cancelled:
                 click.echo("Build processing was cancelled", err=True)
                 sys.exit(2)
+            elif _was_stale_skipped(job):
+                click.echo(
+                    f"Warning: build {build.id} was superseded by a newer"
+                    " build and was not published",
+                    err=True,
+                )
             else:
                 click.echo("Build processing complete")
 
