@@ -1371,23 +1371,25 @@ async def test_get_latest_build_id_for_ref(
 
     async with db_session.begin():
         latest_main = await build_store.get_latest_build_id_for_ref(
-            project_id=project_id, git_ref="main"
+            project_id=project_id, git_ref="main", alternate_name=None
         )
         assert latest_main == second_main.id
         assert latest_main != first_main.id
 
         latest_release = await build_store.get_latest_build_id_for_ref(
-            project_id=project_id, git_ref="release/v1"
+            project_id=project_id, git_ref="release/v1", alternate_name=None
         )
         assert latest_release == other_ref.id
 
         missing_ref = await build_store.get_latest_build_id_for_ref(
-            project_id=project_id, git_ref="does-not-exist"
+            project_id=project_id,
+            git_ref="does-not-exist",
+            alternate_name=None,
         )
         assert missing_ref is None
 
         missing_project = await build_store.get_latest_build_id_for_ref(
-            project_id=project_id + 9999, git_ref="main"
+            project_id=project_id + 9999, git_ref="main", alternate_name=None
         )
         assert missing_project is None
 
@@ -1401,15 +1403,124 @@ async def test_get_latest_build_id_for_ref(
         # newest row deleted, the newest live build owns the ref again
         # instead of being stranded behind a build nobody will publish.
         after_delete = await build_store.get_latest_build_id_for_ref(
-            project_id=project_id, git_ref="main"
+            project_id=project_id, git_ref="main", alternate_name=None
         )
         assert after_delete == first_main.id
 
         # A ref whose only build is deleted has no latest build at all.
         emptied_ref = await build_store.get_latest_build_id_for_ref(
-            project_id=project_id, git_ref="release/v1"
+            project_id=project_id, git_ref="release/v1", alternate_name=None
         )
         assert emptied_ref is None
+
+
+async def _ref_build(
+    build_store: BuildStore,
+    *,
+    project_id: int,
+    alternate_name: str | None,
+) -> Build:
+    """Create a build on ``main`` under ``alternate_name``."""
+    return await build_store.create(
+        project_id=project_id,
+        project_slug="build-proj",
+        data=BuildCreate(
+            git_ref="main",
+            alternate_name=alternate_name,
+            content_hash="sha256:" + "a" * 64,
+        ),
+        uploader="testuser",
+    )
+
+
+@pytest.mark.asyncio
+async def test_get_latest_build_id_for_ref_scopes_by_alternate_name(
+    db_session: AsyncSession,
+    build_store: BuildStore,
+) -> None:
+    """Each alternate name on a ref is its own supersession scope.
+
+    One ref can carry several deployment variants (rsp.lsst.io publishes
+    one per environment from ``main``), and a build in one variant must
+    not read as superseded by a newer build in another. The builds are
+    created interleaved so every scope has a newer build from some other
+    scope after it: each lookup still answers with its own scope's
+    build. A build with no alternate name is a scope of its own, not a
+    wildcard, and an alternate name with no builds has no latest id.
+    """
+    async with db_session.begin():
+        _, project_id = await _create_org_and_project(db_session)
+        usdf = await _ref_build(
+            build_store, project_id=project_id, alternate_name="usdf-dev"
+        )
+        plain = await _ref_build(
+            build_store, project_id=project_id, alternate_name=None
+        )
+        idf = await _ref_build(
+            build_store, project_id=project_id, alternate_name="idf-int"
+        )
+        await db_session.commit()
+
+    async def latest(alternate_name: str | None) -> int | None:
+        return await build_store.get_latest_build_id_for_ref(
+            project_id=project_id,
+            git_ref="main",
+            alternate_name=alternate_name,
+        )
+
+    async with db_session.begin():
+        assert await latest("usdf-dev") == usdf.id
+        assert await latest(None) == plain.id
+        assert await latest("idf-int") == idf.id
+        assert await latest("unused") is None
+
+
+@pytest.mark.asyncio
+async def test_get_latest_build_id_for_ref_within_alternate_name(
+    db_session: AsyncSession,
+    build_store: BuildStore,
+) -> None:
+    """Within one alternate name, supersession works as it does for none.
+
+    The newer of two builds with the same alternate name is the latest.
+    Soft-deleting a build in another scope leaves that answer alone,
+    and soft-deleting the newer build hands the scope back to the older
+    one rather than stranding it (#575).
+    """
+    async with db_session.begin():
+        _, project_id = await _create_org_and_project(db_session)
+        older = await _ref_build(
+            build_store, project_id=project_id, alternate_name="usdf-dev"
+        )
+        newer = await _ref_build(
+            build_store, project_id=project_id, alternate_name="usdf-dev"
+        )
+        other = await _ref_build(
+            build_store, project_id=project_id, alternate_name="idf-int"
+        )
+        await db_session.commit()
+
+    async def latest() -> int | None:
+        return await build_store.get_latest_build_id_for_ref(
+            project_id=project_id, git_ref="main", alternate_name="usdf-dev"
+        )
+
+    async with db_session.begin():
+        assert await latest() == newer.id
+
+    async with db_session.begin():
+        assert await build_store.soft_delete(build_id=other.id) is True
+        await db_session.commit()
+
+    async with db_session.begin():
+        assert await latest() == newer.id
+
+    async with db_session.begin():
+        assert await build_store.soft_delete(build_id=newer.id) is True
+        await db_session.commit()
+
+    async with db_session.begin():
+        assert await latest() == older.id
 
 
 async def _dated_build(

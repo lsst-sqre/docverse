@@ -241,11 +241,14 @@ class BuildService:
         org_slug: str | None = None,
         project_slug: str | None = None,
     ) -> Build:
-        """Mark a build superseded by a newer build for the same ref.
+        """Mark a build superseded by a newer build in the same scope.
 
         Terminal and blameless: nothing was wrong with the build, a
-        newer live build for the same ``(project, git_ref)`` simply took
-        over before this one was processed. The ``build_processing``
+        newer live build for the same ``(project, git_ref,
+        alternate_name)`` simply took over before this one was
+        processed. A newer build of the same ref under another alternate
+        name (or with none) publishes a different edition and does not
+        supersede it. The ``build_processing``
         stale-skip path calls this in the same transaction that
         completes the build's queue job, so a skipped build never stays
         stranded in ``processing`` with no worker on it.
@@ -440,7 +443,9 @@ class BuildService:
         The stale-skip half of the same idea as
         :meth:`cancel_if_unfinished` and :meth:`fail_if_unfinished`, for
         the ``build_processing`` stale guard. That guard decides a build
-        is superseded from a *deliberately unlocked* re-read whose
+        is superseded — a newer live build exists for the same
+        ``(project, git_ref, alternate_name)``, as for :meth:`supersede`
+        — from a *deliberately unlocked* re-read whose
         transaction commits before the skip runs, so a ``DELETE`` or a
         lifecycle reap can retire the row in the window between the two.
         The strict :meth:`supersede` would then ask for an edge out of

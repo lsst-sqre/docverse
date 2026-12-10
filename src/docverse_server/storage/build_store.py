@@ -391,15 +391,27 @@ class BuildStore:
         return Build.model_validate(row)
 
     async def get_latest_build_id_for_ref(
-        self, *, project_id: int, git_ref: str
+        self, *, project_id: int, git_ref: str, alternate_name: str | None
     ) -> int | None:
-        """Return the max live build id for a ``(project_id, git_ref)`` pair.
+        """Return the max live build id in one supersession scope.
 
-        Used by the ``build_processing`` stale-build guard: a job whose
-        build id is less than the latest live id for the same ref has
-        been superseded and must skip its expensive work. Soft-deleted
-        rows are excluded, so "latest" means the latest build that can
-        still be published.
+        The scope is ``(project_id, git_ref, alternate_name)``. Used by
+        the ``build_processing`` stale-build guard: a job whose build id
+        is less than the latest live id in its own scope has been
+        superseded and must skip its expensive work. Soft-deleted rows
+        are excluded, so "latest" means the latest build that can still
+        be published.
+
+        ``alternate_name`` is matched null-safely (``IS NOT DISTINCT
+        FROM``): a build with no alternate name is compared only with
+        other builds with no alternate name, and a build with alternate
+        name ``X`` only with other builds named ``X``. One ref can carry
+        several deployment variants — rsp.lsst.io publishes one edition
+        per environment from ``main`` — and each variant publishes its
+        own edition, so a newer build of one variant must not retire a
+        build of another. Matching on the ref alone did exactly that:
+        parallel uploads of eight variants left six ``superseded`` and
+        never published.
 
         Counting deleted rows (the original f9ab830 rule) was meant to
         stop a deletion mid-processing from making a superseded build
@@ -417,6 +429,7 @@ class BuildStore:
             select(func.max(SqlBuild.id)).where(
                 SqlBuild.project_id == project_id,
                 SqlBuild.git_ref == git_ref,
+                SqlBuild.alternate_name.is_not_distinct_from(alternate_name),
                 SqlBuild.date_deleted.is_(None),
             )
         )

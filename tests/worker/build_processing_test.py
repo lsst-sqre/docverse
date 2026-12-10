@@ -156,6 +156,7 @@ async def _create_build_in_processing(
     project_id: int,
     *,
     git_ref: str = "main",
+    alternate_name: str | None = None,
 ) -> Any:
     """Create a build and transition it to processing status."""
     logger = _logger()
@@ -163,7 +164,11 @@ async def _create_build_in_processing(
 
     build = await build_store.create(
         project_id=project_id,
-        data=BuildCreate(git_ref=git_ref, content_hash=_HASH),
+        data=BuildCreate(
+            git_ref=git_ref,
+            alternate_name=alternate_name,
+            content_hash=_HASH,
+        ),
         uploader="testuser",
         project_slug="worker-test-proj",
     )
@@ -1936,6 +1941,218 @@ async def test_build_processing_skips_stale_build(
             assert refreshed_older.date_completed is not None
 
 
+#: Backend job ids :func:`_stage_two_builds_on_main` queues its builds on.
+_OLDER_JOB = "test-arq-scope-older"
+_NEWER_JOB = "test-arq-scope-newer"
+
+
+async def _stage_two_builds_on_main(
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    older_alternate: str | None,
+    newer_alternate: str | None,
+) -> tuple[Any, Any, Build, Build]:
+    """Stage an older and a newer processing build on ``main``.
+
+    Each build gets its own queued job (``_OLDER_JOB`` and
+    ``_NEWER_JOB``) and a staged one-page tarball in a shared mock
+    store, so either can be run with :func:`_run_build_job` in any
+    order. Returns the org, the project, and the two builds.
+    """
+    mock_store = MockObjectStore()
+    async with db_session.begin():
+        org, project = await _setup_org_and_project(db_session)
+        older = await _create_build_in_processing(
+            db_session, project.id, alternate_name=older_alternate
+        )
+        newer = await _create_build_in_processing(
+            db_session, project.id, alternate_name=newer_alternate
+        )
+        queue_job_store = QueueJobStore(session=db_session, logger=_logger())
+        for build, job_id in ((older, _OLDER_JOB), (newer, _NEWER_JOB)):
+            await queue_job_store.create(
+                kind=JobKind.build_processing,
+                org_id=org.id,
+                project_id=project.id,
+                build_id=build.id,
+                backend_job_id=job_id,
+            )
+
+    for build in (older, newer):
+        await mock_store.upload_object(
+            key=build.staging_key,
+            data=_make_tarball({"index.html": b"<html>hello</html>"}),
+            content_type="application/gzip",
+        )
+    monkeypatch.setattr(
+        Factory,
+        "create_objectstore_for_org",
+        _mock_create_objectstore(mock_store),
+    )
+    return org, project, older, newer
+
+
+async def _run_build_job(
+    *, org: Any, project: Any, build: Build, job_id: str
+) -> tuple[str, list[MutableMapping[str, Any]]]:
+    """Run ``build_processing`` for ``build`` on its queued job.
+
+    Returns the arq result and the log events captured while it ran.
+    """
+    ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), job_id=job_id)
+    payload: dict[str, Any] = {
+        "org_id": org.id,
+        "org_slug": org.slug,
+        "project_slug": project.slug,
+        "build_id": build.id,
+        "build_public_id": serialize_base32_id(build.public_id),
+    }
+    with capture_logs() as captured:
+        result = await build_processing(ctx, payload)
+    await ctx["http_client"].aclose()
+    return result, captured
+
+
+@pytest.mark.parametrize(
+    ("older_alternate", "newer_alternate"),
+    [
+        ("usdf-dev", "idf-int"),
+        (None, "idf-int"),
+        ("usdf-dev", None),
+    ],
+)
+@pytest.mark.asyncio
+async def test_build_processing_other_alternate_name_does_not_supersede(
+    app: None,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    older_alternate: str | None,
+    newer_alternate: str | None,
+) -> None:
+    """Builds of one ref under different alternate names both publish.
+
+    Each alternate name — and the absence of one — is its own
+    supersession scope, because each publishes its own edition. The
+    older build is run first, while the newer one in the other scope is
+    already on the ref: the ref-wide guard took that newer id as a
+    supersession and retired the older build unpublished, which is how
+    six of rsp.lsst.io's eight parallel environment uploads ended
+    ``superseded``. Now both complete, and each edition points at the
+    build of its own scope.
+    """
+    org, project, older, newer = await _stage_two_builds_on_main(
+        db_session,
+        monkeypatch,
+        older_alternate=older_alternate,
+        newer_alternate=newer_alternate,
+    )
+
+    for build, job_id in ((older, _OLDER_JOB), (newer, _NEWER_JOB)):
+        result, _ = await _run_build_job(
+            org=org, project=project, build=build, job_id=job_id
+        )
+        assert result == "completed"
+
+    async for session in db_session_dependency():
+        async with session.begin():
+            build_store = BuildStore(session=session, logger=_logger())
+            edition_store = EditionStore(session=session, logger=_logger())
+            for build, alternate in (
+                (older, older_alternate),
+                (newer, newer_alternate),
+            ):
+                processed = await build_store.get_by_id(build.id)
+                assert processed is not None
+                assert processed.status == BuildStatus.completed
+                slug = "main" if alternate is None else f"{alternate}--main"
+                edition = await edition_store.get_by_slug(
+                    project_id=project.id, slug=slug
+                )
+                assert edition is not None
+                assert edition.current_build_id == build.id
+        break
+
+
+@pytest.mark.asyncio
+async def test_build_processing_same_alternate_name_supersedes(
+    app: None,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An older build is still stale behind a newer one of its own scope.
+
+    Scoping supersession by alternate name narrows it; it does not turn
+    it off. Two builds of ``main`` under the same alternate name are in
+    one scope, so the older one, run after the newer exists, is retired
+    as ``superseded`` with ``stale_skipped`` progress and publishes
+    nothing.
+    """
+    org, project, older, newer = await _stage_two_builds_on_main(
+        db_session,
+        monkeypatch,
+        older_alternate="usdf-dev",
+        newer_alternate="usdf-dev",
+    )
+
+    result, _ = await _run_build_job(
+        org=org, project=project, build=older, job_id=_OLDER_JOB
+    )
+    assert result == "completed"
+
+    async for session in db_session_dependency():
+        async with session.begin():
+            qjs = QueueJobStore(session=session, logger=_logger())
+            job = await qjs.get_by_backend_job_id(_OLDER_JOB)
+            assert job is not None
+            assert job.status == JobStatus.completed
+            assert job.progress is not None
+            assert job.progress.get("stale_skipped") is True
+            assert job.progress.get("latest_build_id") == newer.id
+
+            build_store = BuildStore(session=session, logger=_logger())
+            skipped = await build_store.get_by_id(older.id)
+            assert skipped is not None
+            assert skipped.status == BuildStatus.superseded
+
+            edition_store = EditionStore(session=session, logger=_logger())
+            edition = await edition_store.get_by_slug(
+                project_id=project.id, slug="usdf-dev--main"
+            )
+            assert edition is None
+        break
+
+
+@pytest.mark.asyncio
+async def test_build_processing_stale_skip_logs_alternate_name(
+    app: None,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The stale-skip log line names the scope the build was skipped in.
+
+    With supersession scoped by alternate name, the ref alone no longer
+    says which newer build took over, so an operator reading the log
+    needs the alternate name to tell the variants of one ref apart.
+    """
+    org, project, older, _newer = await _stage_two_builds_on_main(
+        db_session,
+        monkeypatch,
+        older_alternate="usdf-dev",
+        newer_alternate="usdf-dev",
+    )
+
+    _, captured = await _run_build_job(
+        org=org, project=project, build=older, job_id=_OLDER_JOB
+    )
+
+    skips = [
+        event for event in captured if event["event"] == "Stale build skipped"
+    ]
+    assert len(skips) == 1
+    assert skips[0]["alternate_name"] == "usdf-dev"
+
+
 def _retire_between_guard_and_skip(
     monkeypatch: pytest.MonkeyPatch,
     *,
@@ -1954,9 +2171,18 @@ def _retire_between_guard_and_skip(
     original = BuildStore.get_latest_build_id_for_ref
 
     async def patched(
-        self: BuildStore, *, project_id: int, git_ref: str
+        self: BuildStore,
+        *,
+        project_id: int,
+        git_ref: str,
+        alternate_name: str | None,
     ) -> int | None:
-        latest = await original(self, project_id=project_id, git_ref=git_ref)
+        latest = await original(
+            self,
+            project_id=project_id,
+            git_ref=git_ref,
+            alternate_name=alternate_name,
+        )
         await _retire_build(build_id, status)
         return latest
 
