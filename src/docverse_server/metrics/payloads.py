@@ -110,8 +110,11 @@ class BuildProcessedEvent(DocverseEventBase):
 
     Covers all three terminal outcomes: a successful unpack+upload, a
     failed one (``success=False``), and a stale build that was skipped
-    because a newer build for the same ``(project, git_ref)`` superseded
-    it (``stale_skipped=True``).
+    because a newer build for the same
+    ``(project, git_ref, alternate_name)`` superseded it
+    (``stale_skipped=True``). Builds of one ref under different
+    alternate names, or one with an alternate name and one without, do
+    not supersede each other.
     """
 
     success: bool

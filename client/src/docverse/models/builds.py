@@ -103,9 +103,11 @@ class BuildStatus(StrEnum):
       updating tracking editions.
     - ``completed`` — processing finished successfully.
     - ``failed`` — processing failed; see the build's job for errors.
-    - ``superseded`` — a newer build for the same ``(project, git_ref)``
-      took over before this one was processed. Nothing was wrong with
-      the build; it will never be published.
+    - ``superseded`` — a newer build for the same project, Git ref and
+      alternate name (``(project, git_ref, alternate_name)``, where a
+      build with no alternate name is its own scope) took over before
+      this one was processed. Nothing was wrong with the build; it will
+      never be published.
     - ``cancelled`` — the build was deleted before processing finished.
       It will never be published.
 

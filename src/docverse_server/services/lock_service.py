@@ -96,25 +96,45 @@ class LockKey:
 
     @classmethod
     def for_build_processing(
-        cls, org_id: int, project_id: int, git_ref: str
+        cls,
+        org_id: int,
+        project_id: int,
+        git_ref: str,
+        *,
+        alternate_name: str | None = None,
     ) -> LockKey:
         """Build the lock key for a ``build_processing`` job.
 
-        Serializes builds sharing the same ``(org, project, git_ref)``.
+        Serializes builds sharing the same
+        ``(org, project, git_ref, alternate_name)`` — the scope the
+        worker's stale-build guard decides supersession in. Builds of one
+        ref under different alternate names (or one with none) are in
+        different scopes, so they take different locks and process in
+        parallel.
+
+        The alternate name is hashed in, and named in the label, only
+        when it is set. A build with no alternate name therefore gets the
+        same lock id and label as before alternate names were part of
+        the key, so old and new workers still contend on one lock for
+        those builds during a rolling deploy.
         """
         lock_class = LockClass.BUILD_PROCESSING
-        # kwarg order is load-bearing; do not reorder (see compute_lock_id).
-        lock_id = compute_lock_id(
-            lock_class,
-            org_id=org_id,
-            project_id=project_id,
-            git_ref=git_ref,
-        )
+        # Part order is load-bearing; do not reorder (see compute_lock_id).
+        # alternate_name is appended last, and only when set, so a build
+        # without one hashes exactly as it did before it was a part.
+        parts: dict[str, int | str] = {
+            "org_id": org_id,
+            "project_id": project_id,
+            "git_ref": git_ref,
+        }
         label = (
-            f"build_processing(org={org_id},project={project_id},"
-            f"ref={git_ref})"
+            f"build_processing(org={org_id},project={project_id},ref={git_ref}"
         )
-        return cls(lock_class=lock_class, lock_id=lock_id, label=label)
+        if alternate_name is not None:
+            parts["alternate_name"] = alternate_name
+            label += f",alternate={alternate_name}"
+        lock_id = compute_lock_id(lock_class, **parts)
+        return cls(lock_class=lock_class, lock_id=lock_id, label=f"{label})")
 
     @classmethod
     def for_edition_update(

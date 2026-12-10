@@ -197,10 +197,16 @@ class _StaleGuardOutcome(Enum):
     """
 
     not_stale = auto()
-    """This build is live and the newest for its ``(project, git_ref)``."""
+    """This build is live and the newest in its supersession scope.
+
+    The scope is ``(project, git_ref, alternate_name)``: builds of one
+    ref under different alternate names (or one with none) are tracked
+    by different ``git_ref`` and ``alternate_git_ref`` editions, so none
+    of them supersedes another.
+    """
 
     stale_skipped = auto()
-    """Superseded by a newer build, and the skip was recorded.
+    """Superseded by a newer build in its scope, and the skip was recorded.
 
     Covers both rows the bookkeeping treats alike: a queue job started
     and marked ``completed`` with ``stale_skipped``, and a delivery with
@@ -381,7 +387,9 @@ async def build_processing(
 
         # Pre-lock: load just enough build metadata to compute the
         # BUILD_PROCESSING lock key. Acquired below before any tarball
-        # work so two jobs sharing (project, git_ref) serialize.
+        # work so two jobs sharing (project, git_ref, alternate_name) —
+        # the stale guard's supersession scope — serialize, while builds
+        # of one ref under different alternate names run in parallel.
         async with session.begin():
             build = await build_store.get_by_id(build_id)
             if build is None:
@@ -392,6 +400,7 @@ async def build_processing(
             org_id=org_id,
             project_id=build.project_id,
             git_ref=build.git_ref,
+            alternate_name=build.alternate_name,
         )
         async with lock_service.acquire(lock_key):
             outcome: _BuildProcessedOutcome | None
@@ -522,15 +531,19 @@ async def _guard_stale_build(
 ) -> _StaleGuardOutcome:
     """Skip a build that vanished, was deleted, or was superseded.
 
-    Runs *inside* the BUILD_PROCESSING lock so two concurrent supersession
-    checks cannot race: only the newest build for ``(project, git_ref)``
-    does any work; any older build observes a higher latest id and skips.
+    Runs *inside* the BUILD_PROCESSING lock, which is keyed on the same
+    ``(project, git_ref, alternate_name)`` scope, so two concurrent
+    supersession checks in one scope cannot race: only the newest build
+    in the scope does any work; any older build in it observes a higher
+    latest id and skips. A newer build of the same ref under another
+    alternate name (or with none) is not a supersession, and holds a
+    different lock.
 
     The build is re-read here rather than reused from the pre-lock read,
     because the whole point of the deletion check is to see writes that
     landed after it. ``date_deleted`` is checked *before* the latest-live
     lookup: a deleted build must be cancelled on its own account, and
-    asking whether it is the newest live build for its ref is both
+    asking whether it is the newest live build in its scope is both
     pointless (it has just been excluded from that lookup) and
     misleading (it would report itself superseded by whatever is live).
 
@@ -538,7 +551,7 @@ async def _guard_stale_build(
     pre-lock read found it, so something removed it in between, and
     neither remaining question has an answer worth acting on: it cannot
     be deleted, and ``get_latest_build_id_for_ref`` reports ``None`` for
-    an emptied ref, which reads as "this build is the newest live one"
+    an emptied scope, which reads as "this build is the newest live one"
     and would send the whole tarball down before the mid-upload guard
     finally noticed the row was gone (review of PR #583).
 
@@ -561,6 +574,7 @@ async def _guard_stale_build(
             latest_build_id = await build_store.get_latest_build_id_for_ref(
                 project_id=build.project_id,
                 git_ref=build.git_ref,
+                alternate_name=build.alternate_name,
             )
     if current is None:
         return await _mark_missing_build_skipped(
@@ -585,8 +599,8 @@ async def _guard_stale_build(
         )
     # A newer build landing between this read and _mark_stale_skipped
     # is benign: the BUILD_PROCESSING lock serializes supersession
-    # checks, so the newer build's own check will discard this
-    # build's "stale" verdict and proceed correctly.
+    # checks within the scope, so the newer build's own check will
+    # discard this build's "stale" verdict and proceed correctly.
     if latest_build_id is not None and latest_build_id != build_id:
         return await _mark_stale_skipped(
             session=session,
@@ -595,6 +609,7 @@ async def _guard_stale_build(
             factory=factory,
             queue_job_store=queue_job_store,
             build_id=build_id,
+            alternate_name=build.alternate_name,
             latest_build_id=latest_build_id,
             org_slug=org_slug,
             project_slug=project_slug,
@@ -623,7 +638,8 @@ async def _process_build_locked(
     """Unpack, upload, and finalize a non-stale build under the lock.
 
     Assumes the caller holds the BUILD_PROCESSING advisory lock and has
-    already confirmed this build is the latest for ``(project, git_ref)``.
+    already confirmed this build is the latest for
+    ``(project, git_ref, alternate_name)``.
 
     Returns the arq status message paired with the terminal metrics for
     the run so the caller can emit one ``build_processed`` event. The
@@ -933,6 +949,7 @@ async def _mark_stale_skipped(
     factory: Factory,
     queue_job_store: QueueJobStore,
     build_id: int,
+    alternate_name: str | None,
     latest_build_id: int,
     org_slug: str,
     project_slug: str,
@@ -943,7 +960,9 @@ async def _mark_stale_skipped(
     Operators identify these runs by ``progress["stale_skipped"]`` plus
     the dedicated log line; the QueueJob status stays ``completed``
     because nothing was wrong with the build itself — a newer build
-    for the same ``(project, git_ref)`` simply took over.
+    for the same ``(project, git_ref, alternate_name)`` simply took
+    over. The log lines carry ``alternate_name``, since the ref alone
+    does not say which of a ref's variants the skip was in.
 
     The transition goes through
     :meth:`BuildService.supersede_if_unfinished` rather than the strict
@@ -977,6 +996,7 @@ async def _mark_stale_skipped(
             logger.info(
                 "Build retired before its stale skip; closing its job out",
                 build_id=build_id,
+                alternate_name=alternate_name,
                 latest_build_id=latest_build_id,
                 build_status=status.value if status is not None else None,
             )
@@ -987,6 +1007,7 @@ async def _mark_stale_skipped(
         logger.info(
             "Stale build skipped",
             build_id=build_id,
+            alternate_name=alternate_name,
             latest_build_id=latest_build_id,
         )
         return _SkipRecord(
