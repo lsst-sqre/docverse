@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import importlib
 import io
 import tarfile
 import tempfile
@@ -101,6 +102,15 @@ _config = Configuration()
 #: in ``tests/data/discovery.json`` (the autouse ``mock_discovery``
 #: fixture). HATEOAS links in build_processing progress hang off it.
 _DISCOVERY_BASE = "https://example.test/docverse/api"
+
+_BUILD_PROCESSING_MODULE = importlib.import_module(
+    "docverse_server.worker.functions.build_processing"
+)
+"""The build_processing worker's module.
+
+``docverse_server.worker.functions`` re-exports the function under the
+module's own name, so attribute access reaches the function instead.
+"""
 
 
 def _logger() -> structlog.stdlib.BoundLogger:
@@ -1993,12 +2003,13 @@ async def _stage_two_builds_on_main(
     return org, project, older, newer
 
 
-async def _run_build_job(
+async def _process_build_job(
     *, org: Any, project: Any, build: Build, job_id: str
-) -> tuple[str, list[MutableMapping[str, Any]]]:
+) -> str:
     """Run ``build_processing`` for ``build`` on its queued job.
 
-    Returns the arq result and the log events captured while it ran.
+    Returns the arq result. Captures no logs, so concurrent runs can
+    share the global structlog configuration.
     """
     ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), job_id=job_id)
     payload: dict[str, Any] = {
@@ -2008,9 +2019,23 @@ async def _run_build_job(
         "build_id": build.id,
         "build_public_id": serialize_base32_id(build.public_id),
     }
+    try:
+        return await build_processing(ctx, payload)
+    finally:
+        await ctx["http_client"].aclose()
+
+
+async def _run_build_job(
+    *, org: Any, project: Any, build: Build, job_id: str
+) -> tuple[str, list[MutableMapping[str, Any]]]:
+    """Run ``build_processing`` for ``build`` on its queued job.
+
+    Returns the arq result and the log events captured while it ran.
+    """
     with capture_logs() as captured:
-        result = await build_processing(ctx, payload)
-    await ctx["http_client"].aclose()
+        result = await _process_build_job(
+            org=org, project=project, build=build, job_id=job_id
+        )
     return result, captured
 
 
@@ -2151,6 +2176,130 @@ async def test_build_processing_stale_skip_logs_alternate_name(
     ]
     assert len(skips) == 1
     assert skips[0]["alternate_name"] == "usdf-dev"
+
+
+@pytest.mark.parametrize("alternate_name", [None, "usdf-dev"])
+@pytest.mark.asyncio
+async def test_build_processing_locks_the_build_alternate_name_scope(
+    app: None,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    alternate_name: str | None,
+) -> None:
+    """The job takes the BUILD_PROCESSING key of its build's own scope.
+
+    A build with an alternate name locks ``(project, git_ref,
+    alternate_name)``, the scope the stale guard decides supersession
+    in. A build with no alternate name takes the key it always took, so
+    old and new workers still contend on one lock for it during a
+    rolling deploy. The build under test is the newer of two on
+    ``main``; the older one, under another alternate name, is never run.
+    """
+    org, project, _older, newer = await _stage_two_builds_on_main(
+        db_session,
+        monkeypatch,
+        older_alternate="idf-int",
+        newer_alternate=alternate_name,
+    )
+    events = install_recording_lock_service(monkeypatch)
+
+    result = await _process_build_job(
+        org=org, project=project, build=newer, job_id=_NEWER_JOB
+    )
+    assert result == "completed"
+
+    bp_enters = [
+        e
+        for e in events
+        if e.event == "enter"
+        and e.lock_key.lock_class == LockClass.BUILD_PROCESSING
+    ]
+    assert len(bp_enters) == 1
+    assert bp_enters[0].lock_key == LockKey.for_build_processing(
+        org.id, project.id, "main", alternate_name=alternate_name
+    )
+    if alternate_name is None:
+        assert bp_enters[0].lock_key.label == (
+            f"build_processing(org={org.id},project={project.id},ref=main)"
+        )
+
+
+@pytest.mark.parametrize(
+    ("older_alternate", "newer_alternate"),
+    [
+        ("usdf-dev", "idf-int"),
+        (None, "idf-int"),
+        ("usdf-dev", None),
+    ],
+)
+@pytest.mark.asyncio
+async def test_build_processing_other_alternate_names_run_in_parallel(
+    app: None,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    older_alternate: str | None,
+    newer_alternate: str | None,
+) -> None:
+    """Builds of one ref in different scopes do not wait on each other.
+
+    The older build's job is parked inside its BUILD_PROCESSING lock,
+    at the stale guard; the newer build's job, under another alternate
+    name (or none), must run to completion while it is parked. With
+    the ref-wide lock it queued behind the older job instead, so
+    rsp.lsst.io's eight environment builds of ``main`` processed one at
+    a time. Once released, the older job completes too.
+    """
+    org, project, older, newer = await _stage_two_builds_on_main(
+        db_session,
+        monkeypatch,
+        older_alternate=older_alternate,
+        newer_alternate=newer_alternate,
+    )
+
+    older_holds_lock = asyncio.Event()
+    release_older = asyncio.Event()
+    original_guard = _BUILD_PROCESSING_MODULE._guard_stale_build
+
+    async def parked_guard(**kwargs: Any) -> Any:
+        if kwargs["build_id"] == older.id:
+            older_holds_lock.set()
+            await release_older.wait()
+        return await original_guard(**kwargs)
+
+    monkeypatch.setattr(
+        _BUILD_PROCESSING_MODULE, "_guard_stale_build", parked_guard
+    )
+
+    older_job = asyncio.create_task(
+        _process_build_job(
+            org=org, project=project, build=older, job_id=_OLDER_JOB
+        )
+    )
+    try:
+        await asyncio.wait_for(older_holds_lock.wait(), timeout=10.0)
+        newer_job = asyncio.create_task(
+            _process_build_job(
+                org=org, project=project, build=newer, job_id=_NEWER_JOB
+            )
+        )
+        done, _ = await asyncio.wait({newer_job}, timeout=15.0)
+    finally:
+        release_older.set()
+    newer_ran_while_older_held_lock = newer_job in done
+    older_result, newer_result = await asyncio.gather(older_job, newer_job)
+
+    assert newer_ran_while_older_held_lock
+    assert older_result == "completed"
+    assert newer_result == "completed"
+
+    async for session in db_session_dependency():
+        async with session.begin():
+            build_store = BuildStore(session=session, logger=_logger())
+            for build in (older, newer):
+                processed = await build_store.get_by_id(build.id)
+                assert processed is not None
+                assert processed.status == BuildStatus.completed
+        break
 
 
 def _retire_between_guard_and_skip(

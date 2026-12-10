@@ -156,3 +156,38 @@ def test_build_processing_differs_across_git_refs() -> None:
     main = LockKey.for_build_processing(1, 2, "main").lock_id
     release = LockKey.for_build_processing(1, 2, "release/v1").lock_id
     assert main != release
+
+
+def test_build_processing_label_without_alternate_name_is_unchanged() -> None:
+    """A build with no alternate name keeps the label it always had."""
+    key = LockKey.for_build_processing(1, 2, "main")
+    assert key.label == "build_processing(org=1,project=2,ref=main)"
+
+
+def test_build_processing_alternate_name_scopes_lock_id() -> None:
+    """Each alternate name of a ref is its own lock, as is having none.
+
+    Builds of one ref under different alternate names publish different
+    editions and are not each other's supersession scope, so they must
+    not serialize behind one lock. The alternate-scoped id is pinned
+    like the others: worker replicas must agree on it.
+    """
+    plain = LockKey.for_build_processing(1, 2, "main")
+    usdf = LockKey.for_build_processing(
+        1, 2, "main", alternate_name="usdf-dev"
+    )
+    idf = LockKey.for_build_processing(1, 2, "main", alternate_name="idf-int")
+
+    assert usdf.lock_id == 146033352289938
+    assert usdf.lock_id != plain.lock_id
+    assert idf.lock_id != plain.lock_id
+    assert usdf.lock_id != idf.lock_id
+    assert _high_16_bits(usdf.lock_id) == LockClass.BUILD_PROCESSING.value
+
+
+def test_build_processing_label_names_alternate_name() -> None:
+    """The label of an alternate-scoped key names the alternate."""
+    key = LockKey.for_build_processing(1, 2, "main", alternate_name="usdf-dev")
+    assert key.label == (
+        "build_processing(org=1,project=2,ref=main,alternate=usdf-dev)"
+    )

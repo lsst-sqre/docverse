@@ -386,7 +386,9 @@ async def build_processing(
 
         # Pre-lock: load just enough build metadata to compute the
         # BUILD_PROCESSING lock key. Acquired below before any tarball
-        # work so two jobs sharing (project, git_ref) serialize.
+        # work so two jobs sharing (project, git_ref, alternate_name) —
+        # the stale guard's supersession scope — serialize, while builds
+        # of one ref under different alternate names run in parallel.
         async with session.begin():
             build = await build_store.get_by_id(build_id)
             if build is None:
@@ -397,6 +399,7 @@ async def build_processing(
             org_id=org_id,
             project_id=build.project_id,
             git_ref=build.git_ref,
+            alternate_name=build.alternate_name,
         )
         async with lock_service.acquire(lock_key):
             outcome: _BuildProcessedOutcome | None
@@ -527,12 +530,13 @@ async def _guard_stale_build(
 ) -> _StaleGuardOutcome:
     """Skip a build that vanished, was deleted, or was superseded.
 
-    Runs *inside* the BUILD_PROCESSING lock so two concurrent supersession
-    checks cannot race: only the newest build for
-    ``(project, git_ref, alternate_name)`` does any work; any older build
-    in that scope observes a higher latest id and skips. A newer build of
-    the same ref under another alternate name (or with none) is not a
-    supersession, since it publishes a different edition.
+    Runs *inside* the BUILD_PROCESSING lock, which is keyed on the same
+    ``(project, git_ref, alternate_name)`` scope, so two concurrent
+    supersession checks in one scope cannot race: only the newest build
+    in the scope does any work; any older build in it observes a higher
+    latest id and skips. A newer build of the same ref under another
+    alternate name (or with none) is not a supersession, since it
+    publishes a different edition, and holds a different lock.
 
     The build is re-read here rather than reused from the pre-lock read,
     because the whole point of the deletion check is to see writes that
@@ -594,8 +598,8 @@ async def _guard_stale_build(
         )
     # A newer build landing between this read and _mark_stale_skipped
     # is benign: the BUILD_PROCESSING lock serializes supersession
-    # checks, so the newer build's own check will discard this
-    # build's "stale" verdict and proceed correctly.
+    # checks within the scope, so the newer build's own check will
+    # discard this build's "stale" verdict and proceed correctly.
     if latest_build_id is not None and latest_build_id != build_id:
         return await _mark_stale_skipped(
             session=session,
