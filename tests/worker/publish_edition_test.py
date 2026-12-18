@@ -16,7 +16,7 @@ import structlog
 from safir.arq import MockArqQueue
 from safir.dependencies.db_session import db_session_dependency
 from safir.metrics import MockEventPublisher
-from safir.testing.sentry import capture_events_fixture, sentry_init_fixture
+from safir.testing.sentry import capture_sentry
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
@@ -1800,9 +1800,7 @@ async def test_publish_edition_reaped_row_with_deleted_edition_skips(
     )
     queue_job_public_id = serialize_base32_id(queue_job.public_id)
 
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        sentry_events = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as sentry_events:
         with capture_logs() as captured:
             result = await publish_edition(ctx, payload)
     await ctx["http_client"].aclose()
@@ -2002,9 +2000,7 @@ async def test_publish_edition_deleted_target_skips(
     if gone == "edition_id":
         payload["edition_id"] = edition.id + 1_000_000
 
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        sentry_events = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as sentry_events:
         result = await publish_edition(ctx, payload)
     await ctx["http_client"].aclose()
 
@@ -2096,9 +2092,7 @@ async def test_publish_edition_purged_build_skips(
         queue_job=queue_job,
     )
 
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        sentry_events = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as sentry_events:
         result = await publish_edition(ctx, payload)
     await ctx["http_client"].aclose()
 

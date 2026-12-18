@@ -248,9 +248,9 @@ Three rules:
    "derives from both bases, default `to_slack()` renders" contract
    for every subclass at once.
 
-The end-to-end Sentry-capture path (a real `sentry_init_fixture` +
-`capture_events_fixture` integration test) is exercised once per
-worker-function class in `tests/worker/keeper_sync_project_test.py`
+The end-to-end Sentry-capture path (a real
+`capture_sentry(initialize_sentry, ...)` integration test) is
+exercised once per worker-function class in `tests/worker/keeper_sync_project_test.py`
 (see `test_keeper_sync_project_failure_captures_to_sentry`); a new
 exception class does **not** need its own integration test unless it
 introduces a new capture *site*, only a new shape.

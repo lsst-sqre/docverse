@@ -13,7 +13,7 @@ from arq.typing import WorkerCoroutine
 from safir.sentry import initialize_sentry as _safir_initialize_sentry
 from safir.sentry import should_enable_sentry
 from sentry_sdk.consts import OP
-from sentry_sdk.tracing import TransactionSource
+from sentry_sdk.traces import SegmentNameSource
 
 __all__ = [
     "DocverseSentryComponent",
@@ -33,7 +33,9 @@ arq worker pools, and ``docverse-admin`` can be filtered apart on Sentry.
 """
 
 
-def initialize_sentry(component: DocverseSentryComponent) -> None:
+def initialize_sentry(
+    component: DocverseSentryComponent, **additional_kwargs: Any
+) -> None:
     """Initialize Sentry for one Docverse process.
 
     A no-op when ``SENTRY_DSN`` is unset, so local development, CI, and
@@ -43,10 +45,20 @@ def initialize_sentry(component: DocverseSentryComponent) -> None:
     Sentry ``release``, then attaches ``service`` and ``component`` global
     tags so
     every event from this process carries them.
+
+    Parameters
+    ----------
+    component
+        Value of the ``component`` global tag.
+    **additional_kwargs
+        Additional arguments to pass to ``sentry_sdk.init``. Tests need this
+        to use :func:`safir.testing.sentry.capture_sentry`.
     """
     if not should_enable_sentry():
         return
-    _safir_initialize_sentry(release=version("docverse-server"))
+    _safir_initialize_sentry(
+        release=version("docverse-server"), **additional_kwargs
+    )
     scope = sentry_sdk.get_global_scope()
     scope.set_tag("service", "docverse")
     scope.set_tag("component", component)
@@ -105,9 +117,10 @@ def instrument_arq_task(fn: WorkerCoroutine) -> WorkerCoroutine:
     ``transaction: "unknown arq task"`` -- which Sentry also surfaces as
     the ``culprit`` -- and the only way to know which task fired is to
     read the breadcrumb logger name. The wrapper opens an isolation
-    scope and a top-level transaction named after the wrapped function
-    for the duration of one job; the arq ``job_id`` is attached as a tag
-    so a captured event can be cross-referenced against pod logs.
+    scope and a top-level (segment) span named after the wrapped function
+    for the duration of one job, which captured events report as their
+    ``transaction``; the arq ``job_id`` is attached as a tag so a captured
+    event can be cross-referenced against pod logs.
 
     The wrapped function preserves ``__name__``, ``__qualname__``, and
     ``__module__`` via :func:`functools.wraps`, so :func:`arq.func` and
@@ -128,10 +141,17 @@ def instrument_arq_task(fn: WorkerCoroutine) -> WorkerCoroutine:
             job_try = ctx.get("job_try")
             if job_try is not None:
                 scope.set_tag("arq.job_try", str(job_try))
-            with sentry_sdk.start_transaction(
+            # ``parent_span=None`` makes this a new segment span (what
+            # replaced transactions in sentry-sdk 3) even if a span is
+            # already active when the job starts: only a segment's name
+            # is copied onto captured events as their ``transaction``.
+            with sentry_sdk.start_span(
                 name=fn_name,
-                op=OP.QUEUE_TASK_ARQ,
-                source=TransactionSource.TASK,
+                attributes={
+                    "sentry.op": OP.QUEUE_PROCESS,
+                    "sentry.segment.name.source": SegmentNameSource.TASK.value,
+                },
+                parent_span=None,
             ):
                 try:
                     return await fn(ctx, *args, **kwargs)

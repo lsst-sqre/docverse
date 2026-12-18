@@ -30,7 +30,7 @@ import structlog
 from safir.arq import MockArqQueue
 from safir.dependencies.db_session import db_session_dependency
 from safir.metrics import MockEventPublisher
-from safir.testing.sentry import capture_events_fixture, sentry_init_fixture
+from safir.testing.sentry import capture_sentry
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
@@ -1312,9 +1312,7 @@ async def test_edition_reconcile_pages_once_for_a_drifted_org(
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
     ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        captured = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as captured:
         await edition_reconcile(
             ctx,
             _payload(
@@ -1373,9 +1371,7 @@ async def test_edition_reconcile_pages_nobody_for_a_clean_org(
 
     mock_arq = MockArqQueue(default_queue_name=_config.arq_queue_name)
     ctx = make_worker_ctx(http_client=httpx2.AsyncClient(), arq_queue=mock_arq)
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        captured = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as captured:
         await edition_reconcile(
             ctx,
             _payload(
