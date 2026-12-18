@@ -18,7 +18,7 @@ fallback). These tests pin three contracts:
 
 3. The wrapper is a no-op for the SDK when Sentry is uninitialised --
    i.e. ``nox -s test`` runs without :envvar:`SENTRY_DSN` do not blow
-   up just because the wrapper opened a transaction.
+   up just because the wrapper opened a span.
 """
 
 from __future__ import annotations
@@ -29,11 +29,7 @@ import pytest
 import sentry_sdk
 from arq import Retry, func
 from arq.typing import WorkerCoroutine
-from safir.testing.sentry import (
-    TestTransport,
-    capture_events_fixture,
-    sentry_init_fixture,
-)
+from safir.testing.sentry import capture_sentry
 
 from docverse_server.sentry import initialize_sentry, instrument_arq_task
 from docverse_server.worker.main import (
@@ -43,25 +39,6 @@ from docverse_server.worker.main import (
     startup_maintenance,
 )
 from docverse_server.worker.queues import MAINTENANCE_QUEUE_NAME
-
-
-def _patch_sentry_init_with_test_transport(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Force every ``sentry_sdk.init`` to use ``TestTransport``.
-
-    Mirrors the helper in ``tests/sentry_test.py`` -- the production
-    ``initialize_sentry`` wrapper does not expose a transport hook, so
-    the patch redirects at the SDK boundary rather than asking the
-    wrapper to expose a testing-only knob.
-    """
-    real_init = sentry_sdk.init
-
-    def init_with_test_transport(*args: Any, **kwargs: Any) -> Any:
-        kwargs.setdefault("transport", TestTransport())
-        return real_init(*args, **kwargs)
-
-    monkeypatch.setattr(sentry_sdk, "init", init_with_test_transport)
 
 
 async def _example_task(ctx: dict[str, Any], payload: dict[str, Any]) -> str:
@@ -112,16 +89,15 @@ async def test_instrument_arq_task_sets_transaction_and_job_tags(
     The alert that motivated this seam (DOCVERSE-4 on the production
     Sentry org) showed ``culprit: "unknown arq task"`` and ``transaction
     = "unknown arq task"`` because arq has no SDK integration to set the
-    transaction name. The wrapper opens a ``queue.task.arq``
-    transaction named after the function, so any error captured inside
-    it inherits both ``event["transaction"] == fn.__name__`` and the
+    transaction name. The wrapper opens a ``queue.process`` segment
+    span named after the function, so any error captured inside it
+    inherits both ``event["transaction"] == fn.__name__`` and the
     ``arq.job_id`` / ``arq.job_try`` tags. Asserting on both fields
     locks the operator-facing contract -- alerts filterable by task,
     cross-referenceable to pod logs by job_id.
     """
     monkeypatch.setenv("SENTRY_DSN", "https://test@example.com/1")
     monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
-    _patch_sentry_init_with_test_transport(monkeypatch)
 
     boom_message = "intentional task failure"
 
@@ -130,10 +106,7 @@ async def test_instrument_arq_task_sets_transaction_and_job_tags(
 
     wrapped = instrument_arq_task(boom_task)
 
-    with sentry_init_fixture():
-        initialize_sentry(component="worker")
-        captured = capture_events_fixture(monkeypatch)()
-
+    with capture_sentry(initialize_sentry, component="worker") as captured:
         ctx: dict[str, Any] = {"job_id": "abc123", "job_try": 2}
         with pytest.raises(RuntimeError, match=boom_message):
             await wrapped(ctx)
@@ -143,6 +116,42 @@ async def test_instrument_arq_task_sets_transaction_and_job_tags(
     assert event["transaction"] == "boom_task"
     assert event["tags"]["arq.job_id"] == "abc123"
     assert event["tags"]["arq.job_try"] == "2"
+
+
+@pytest.mark.asyncio
+async def test_instrument_arq_task_starts_segment_span(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The wrapper's span is a new ``queue.process`` segment per job.
+
+    Only a segment span's name becomes the ``transaction`` of events
+    captured under it, so the wrapper must start a new segment even when
+    a span is already active, as the SDK's ``start_transaction`` did
+    before sentry-sdk 3 removed it. The ``sentry.op`` is the one the
+    SDK's own queue integrations use for processing a job, which is what
+    Sentry's queue views look for.
+    """
+    monkeypatch.setenv("SENTRY_DSN", "https://test@example.com/1")
+    monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "1")
+
+    async def task(ctx: dict[str, Any]) -> str:
+        return f"ran:{ctx['job_id']}"
+
+    wrapped = instrument_arq_task(task)
+
+    with capture_sentry(initialize_sentry, component="worker") as captured:
+        with sentry_sdk.start_span(name="outer", parent_span=None):
+            result = await wrapped({"job_id": "abc123", "job_try": 1})
+
+    assert result == "ran:abc123"
+    task_spans = [s for s in captured.spans if s["name"] == "task"]
+    assert len(task_spans) == 1
+    span = task_spans[0]
+    assert span["is_segment"] is True
+    assert "parent_span_id" not in span
+    assert span["attributes"]["sentry.op"] == "queue.process"
+    assert span["attributes"]["sentry.segment.name.source"] == "task"
 
 
 @pytest.mark.asyncio
@@ -162,17 +171,13 @@ async def test_instrument_arq_task_does_not_capture_arq_retry(
     """
     monkeypatch.setenv("SENTRY_DSN", "https://test@example.com/1")
     monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
-    _patch_sentry_init_with_test_transport(monkeypatch)
 
     async def deferring_task(ctx: dict[str, Any]) -> None:
         raise Retry(defer=30)
 
     wrapped = instrument_arq_task(deferring_task)
 
-    with sentry_init_fixture():
-        initialize_sentry(component="worker")
-        captured = capture_events_fixture(monkeypatch)()
-
+    with capture_sentry(initialize_sentry, component="worker") as captured:
         with pytest.raises(Retry):
             await wrapped({"job_id": "abc123", "job_try": 1})
 
@@ -188,8 +193,8 @@ async def test_instrument_arq_task_is_noop_when_sentry_uninitialised(
     Pins the contract that ``nox -s test`` and local-dev arq workers --
     which deliberately leave Sentry uninitialised via
     :func:`safir.sentry.should_enable_sentry` -- still execute wrapped
-    tasks. ``sentry_sdk.start_transaction`` returns a ``NoOpSpan`` when
-    no client is bound, and ``isolation_scope`` is always safe; the
+    tasks. ``sentry_sdk.start_span`` returns a ``NoOpSpan`` when no
+    client is bound, and ``isolation_scope`` is always safe; the
     wrapper must rely on both of those to not need a ``should_enable_sentry``
     short-circuit of its own.
     """
@@ -200,10 +205,9 @@ async def test_instrument_arq_task_is_noop_when_sentry_uninitialised(
 
     wrapped = instrument_arq_task(task)
 
-    with sentry_init_fixture():
-        initialize_sentry(component="worker")
-        assert sentry_sdk.is_initialized() is False
-        result = await wrapped({"job_id": "xyz"})
+    initialize_sentry(component="worker")
+    assert sentry_sdk.is_initialized() is False
+    result = await wrapped({"job_id": "xyz"})
 
     assert result == "ran:xyz"
 

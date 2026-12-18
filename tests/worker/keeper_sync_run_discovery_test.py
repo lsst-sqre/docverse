@@ -11,15 +11,10 @@ import httpx
 import httpx2
 import pytest
 import respx
-import sentry_sdk
 import structlog
 from safir.arq import MockArqQueue
 from safir.dependencies.db_session import db_session_dependency
-from safir.testing.sentry import (
-    TestTransport,
-    capture_events_fixture,
-    sentry_init_fixture,
-)
+from safir.testing.sentry import capture_sentry
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
@@ -563,23 +558,15 @@ async def test_discovery_fails_and_alerts_on_a_malformed_ltd_payload(
 
     monkeypatch.setenv("SENTRY_DSN", "https://test@example.com/1")
     monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
-    real_init = sentry_sdk.init
-
-    def _init_with_test_transport(*args: Any, **kwargs: Any) -> Any:
-        kwargs.setdefault("transport", TestTransport())
-        return real_init(*args, **kwargs)
-
-    monkeypatch.setattr(sentry_sdk, "init", _init_with_test_transport)
 
     http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
 
-    with sentry_init_fixture():
-        initialize_sentry(component="worker-keeper-sync")
-        captured = capture_events_fixture(monkeypatch)()
-
+    with capture_sentry(
+        initialize_sentry, component="worker-keeper-sync"
+    ) as captured:
         result = await keeper_sync_run_discovery(
             ctx,
             {

@@ -14,7 +14,7 @@ import sentry_sdk
 import structlog
 from safir.dependencies.db_session import db_session_dependency
 from safir.metrics import MockEventPublisher
-from safir.testing.sentry import capture_events_fixture, sentry_init_fixture
+from safir.testing.sentry import capture_sentry
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
@@ -531,9 +531,7 @@ async def test_dashboard_build_in_progress_redelivery_reports_to_sentry(
         "queue_job_public_id": queue_job_public_id,
     }
 
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        sentry_events = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as sentry_events:
         with capture_logs() as captured:
             result = await dashboard_build(ctx, payload)
     await ctx["http_client"].aclose()
@@ -1242,9 +1240,7 @@ async def test_dashboard_build_fails_on_invalid_template_set_switcher(
         "queue_job_public_id": serialize_base32_id(queue_job.public_id),
     }
 
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        sentry_events = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as sentry_events:
         result = await dashboard_build(ctx, payload)
     await ctx["http_client"].aclose()
 

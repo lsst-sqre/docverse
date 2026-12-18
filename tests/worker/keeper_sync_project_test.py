@@ -25,16 +25,11 @@ import httpx
 import httpx2
 import pytest
 import respx
-import sentry_sdk
 import structlog
 from safir.arq import JobMetadata, MockArqQueue
 from safir.dependencies.db_session import db_session_dependency
 from safir.metrics import MockEventPublisher
-from safir.testing.sentry import (
-    TestTransport,
-    capture_events_fixture,
-    sentry_init_fixture,
-)
+from safir.testing.sentry import capture_sentry
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
@@ -1492,29 +1487,21 @@ async def test_keeper_sync_project_failure_captures_to_sentry(
         monkeypatch, object_store=object_store, source_objects={}
     )
 
-    # Sentry test transport + DSN gating must be in place *before*
-    # ``initialize_sentry`` runs — otherwise the wrapper's
+    # The DSN must be set *before* ``capture_sentry`` calls
+    # ``initialize_sentry`` — otherwise the wrapper's
     # ``should_enable_sentry`` early-return leaves the SDK uninitialised
-    # and the explicit capture never reaches a transport.
+    # and ``capture_sentry`` raises an error.
     monkeypatch.setenv("SENTRY_DSN", "https://test@example.com/1")
     monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
-    real_init = sentry_sdk.init
-
-    def _init_with_test_transport(*args: Any, **kwargs: Any) -> Any:
-        kwargs.setdefault("transport", TestTransport())
-        return real_init(*args, **kwargs)
-
-    monkeypatch.setattr(sentry_sdk, "init", _init_with_test_transport)
 
     http_client = httpx2.AsyncClient()
     mock_arq = MockArqQueue(default_queue_name="docverse:queue")
     register_queue(mock_arq, KEEPER_SYNC_QUEUE_NAME)
     ctx = make_worker_ctx(http_client=http_client, arq_queue=mock_arq)
 
-    with sentry_init_fixture():
-        initialize_sentry(component="worker-keeper-sync")
-        captured = capture_events_fixture(monkeypatch)()
-
+    with capture_sentry(
+        initialize_sentry, component="worker-keeper-sync"
+    ) as captured:
         with pytest.raises(LtdNotFoundError):
             await keeper_sync_project(
                 ctx,
@@ -2267,9 +2254,7 @@ async def test_keeper_sync_project_does_not_republish_a_purged_build(
         assert await build_store.soft_delete(build_id=build_id)
         assert await build_store.mark_purged(build_id=build_id) is not None
 
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        sentry_events = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as sentry_events:
         second, logs = await _run_two_edition_sync(
             ctx,
             db_session,

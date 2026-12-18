@@ -18,7 +18,7 @@ import pytest
 import structlog
 from safir.arq import MockArqQueue
 from safir.dependencies.db_session import db_session_dependency
-from safir.testing.sentry import capture_events_fixture, sentry_init_fixture
+from safir.testing.sentry import capture_sentry
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -216,7 +216,6 @@ async def _seed_two_drifted_editions(
 async def test_one_failed_enqueue_does_not_abort_the_organization(
     app: None,
     db_session: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A raise on one edition costs that edition, not the whole tick.
 
@@ -244,9 +243,7 @@ async def test_one_failed_enqueue_does_not_abort_the_organization(
             publishing_service=_publishing_service(session),
             logger=_logger(),
         )
-        with sentry_init_fixture() as init:
-            init(environment="test")
-            captured = capture_events_fixture(monkeypatch)()
+        with capture_sentry(environment="test") as captured:
             outcome = await service.reconcile_org(org, limit=10)
         break
 
@@ -673,7 +670,6 @@ async def test_a_rival_publish_between_plan_and_apply_drops_the_republish(
 async def test_a_delete_between_plan_and_apply_drops_the_republish(
     app: None,
     db_session: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A republish planned for an edition since soft-deleted is dropped.
 
@@ -704,9 +700,7 @@ async def test_a_delete_between_plan_and_apply_drops_the_republish(
     queue_backend = ArqQueueBackend(
         arq_queue=mock_arq, default_queue_name=_config.arq_queue_name
     )
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        sentry_events = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as sentry_events:
         async for session in db_session_dependency():
             service = _interrupted_service(
                 session,

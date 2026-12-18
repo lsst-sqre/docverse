@@ -25,7 +25,7 @@ import structlog
 from arq.worker import Worker
 from safir.dependencies.db_session import db_session_dependency
 from safir.metrics import MockEventPublisher
-from safir.testing.sentry import capture_events_fixture, sentry_init_fixture
+from safir.testing.sentry import capture_sentry
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
@@ -243,7 +243,6 @@ async def test_cancel_just_short_of_the_timeout_reads_as_job_timeout(
 async def test_cancel_captures_to_sentry_only_for_a_timeout(
     app: None,
     db_session: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
     started_ago: timedelta,
     expected_event_count: int,
 ) -> None:
@@ -256,9 +255,7 @@ async def test_cancel_captures_to_sentry_only_for_a_timeout(
     job = await _seed_started_job(db_session, started_ago=started_ago)
     ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        captured = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as captured:
         await _cancel_running_job(ctx, queue_job_id=job.id)
     await ctx["http_client"].aclose()
 
@@ -503,7 +500,6 @@ async def test_handoff_cancel_fails_rows_never_handed_off(
 async def test_handoff_cancel_past_the_timeout_reads_as_job_timeout(
     app: None,
     db_session: AsyncSession,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A creator cancelled at its timeout pages Sentry, tagged as itself.
 
@@ -513,9 +509,7 @@ async def test_handoff_cancel_past_the_timeout_reads_as_job_timeout(
     orphan, _other = await _seed_handoff_rows(db_session, stamped=False)
     ctx = make_worker_ctx(http_client=httpx2.AsyncClient())
 
-    with sentry_init_fixture() as init:
-        init(environment="test")
-        captured = capture_events_fixture(monkeypatch)()
+    with capture_sentry(environment="test") as captured:
         await _cancel_running_handoff(
             ctx,
             queue_job_ids=lambda: [orphan.id],

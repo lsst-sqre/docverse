@@ -4,16 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from types import TracebackType
-from typing import Any, Self, override
+from typing import Self, override
 
 import pytest
-import sentry_sdk
 import structlog
-from safir.testing.sentry import (
-    TestTransport,
-    capture_events_fixture,
-    sentry_init_fixture,
-)
+from safir.testing.sentry import capture_sentry
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog.testing import capture_logs
 
@@ -821,21 +816,11 @@ async def test_publish_purge_failure_captures_to_sentry(
 
     monkeypatch.setenv("SENTRY_DSN", "https://test@example.com/1")
     monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
-    real_init = sentry_sdk.init
 
-    def _init_with_test_transport(*args: Any, **kwargs: Any) -> Any:
-        kwargs.setdefault("transport", TestTransport())
-        return real_init(*args, **kwargs)
-
-    monkeypatch.setattr(sentry_sdk, "init", _init_with_test_transport)
-
-    with sentry_init_fixture():
-        # Publishing runs in the general worker pool (the
-        # ``publish_edition`` arq function), so that is the component
-        # an operator would filter on in Sentry.
-        initialize_sentry(component="worker")
-        captured = capture_events_fixture(monkeypatch)()
-
+    # Publishing runs in the general worker pool (the
+    # ``publish_edition`` arq function), so that is the component
+    # an operator would filter on in Sentry.
+    with capture_sentry(initialize_sentry, component="worker") as captured:
         async with db_session.begin():
             org_id, edition, build, history_entry = await _setup(
                 db_session,

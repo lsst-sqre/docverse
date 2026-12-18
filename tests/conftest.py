@@ -159,7 +159,7 @@ class SessionLifespan:
 def _isolate_sentry_global_scope() -> Iterator[None]:
     """Snapshot and restore global-scope Sentry tags around every test.
 
-    ``safir.testing.sentry.sentry_init_fixture`` saves and restores the
+    ``safir.testing.sentry.capture_sentry`` saves and restores the
     Sentry *client* on the global scope, but it does not touch tags.
     :func:`docverse.sentry.initialize_sentry` (and any other code that
     writes to ``sentry_sdk.get_global_scope()``) leaves ``service`` /

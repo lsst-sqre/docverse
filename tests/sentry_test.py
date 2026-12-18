@@ -15,11 +15,7 @@ import pytest
 import sentry_sdk
 from fastapi import FastAPI
 from httpx2 import ASGITransport, AsyncClient
-from safir.testing.sentry import (
-    TestTransport,
-    capture_events_fixture,
-    sentry_init_fixture,
-)
+from safir.testing.sentry import capture_sentry
 
 from docverse_server.dependencies.auth import require_superadmin
 from docverse_server.dependencies.context import context_dependency
@@ -49,26 +45,6 @@ async def _stub_require_superadmin() -> None:
     return None
 
 
-def _patch_sentry_init_with_test_transport(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Force every ``sentry_sdk.init`` to use ``TestTransport``.
-
-    :func:`docverse.sentry.initialize_sentry` delegates to
-    :func:`safir.sentry.initialize_sentry` → ``sentry_sdk.init`` and does
-    not accept a transport argument, so the test redirects via
-    monkey-patch rather than asking the production wrapper to expose a
-    testing-only knob.
-    """
-    real_init = sentry_sdk.init
-
-    def init_with_test_transport(*args: Any, **kwargs: Any) -> Any:
-        kwargs.setdefault("transport", TestTransport())
-        return real_init(*args, **kwargs)
-
-    monkeypatch.setattr(sentry_sdk, "init", init_with_test_transport)
-
-
 @pytest.mark.asyncio
 async def test_api_initialize_sentry_captures_event_with_release_and_tags(
     monkeypatch: pytest.MonkeyPatch,
@@ -85,14 +61,10 @@ async def test_api_initialize_sentry_captures_event_with_release_and_tags(
     """
     monkeypatch.setenv("SENTRY_DSN", "https://test@example.com/1")
     monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
-    _patch_sentry_init_with_test_transport(monkeypatch)
 
     boom_message = "intentional test failure"
 
-    with sentry_init_fixture():
-        initialize_sentry(component="api")
-        captured = capture_events_fixture(monkeypatch)()
-
+    with capture_sentry(initialize_sentry, component="api") as captured:
         app = FastAPI()
 
         @app.get("/boom")
@@ -131,14 +103,10 @@ async def test_admin_sentry_test_endpoint_captures_event_with_marker(
     """
     monkeypatch.setenv("SENTRY_DSN", "https://test@example.com/1")
     monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
-    _patch_sentry_init_with_test_transport(monkeypatch)
 
     marker = "validation-marker-42"
 
-    with sentry_init_fixture():
-        initialize_sentry(component="api")
-        captured = capture_events_fixture(monkeypatch)()
-
+    with capture_sentry(initialize_sentry, component="api") as captured:
         app = FastAPI()
         app.include_router(admin_router)
         app.dependency_overrides[context_dependency] = _stub_context_dependency
@@ -179,14 +147,10 @@ async def test_docverse_slack_exception_subclass_captures_with_release(
     """
     monkeypatch.setenv("SENTRY_DSN", "https://test@example.com/1")
     monkeypatch.setenv("SENTRY_ENVIRONMENT", "test")
-    _patch_sentry_init_with_test_transport(monkeypatch)
 
     boom_message = "uploaded -> uploaded is not a valid transition"
 
-    with sentry_init_fixture():
-        initialize_sentry(component="api")
-        captured = capture_events_fixture(monkeypatch)()
-
+    with capture_sentry(initialize_sentry, component="api") as captured:
         app = FastAPI()
 
         @app.get("/raise-docverse-slack-exception")
@@ -218,13 +182,11 @@ def test_initialize_sentry_is_noop_when_dsn_unset(
     """
     monkeypatch.delenv("SENTRY_DSN", raising=False)
 
-    with sentry_init_fixture():
-        initialize_sentry(component="api")
-        # ``sentry_init_fixture`` clears any prior client on entry; the
-        # wrapper's early return leaves Sentry uninitialized.
-        assert sentry_sdk.is_initialized() is False
-        # The early return must also skip the global-scope tag writes
-        # so a DSN-less run leaves no fingerprint for the next test.
-        scope_tags = getattr(sentry_sdk.get_global_scope(), "_tags", {})
-        assert "service" not in scope_tags
-        assert "component" not in scope_tags
+    initialize_sentry(component="api")
+    # The wrapper's early return leaves Sentry uninitialized.
+    assert sentry_sdk.is_initialized() is False
+    # The early return must also skip the global-scope tag writes
+    # so a DSN-less run leaves no fingerprint for the next test.
+    scope_tags = getattr(sentry_sdk.get_global_scope(), "_tags", {})
+    assert "service" not in scope_tags
+    assert "component" not in scope_tags

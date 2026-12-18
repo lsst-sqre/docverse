@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 import structlog
 from safir.dependencies.db_session import db_session_dependency
-from safir.testing.sentry import capture_events_fixture, sentry_init_fixture
+from safir.testing.sentry import capture_sentry
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -203,7 +203,6 @@ async def test_start_if_queued_returns_none_for_non_queued_row(
 async def test_start_if_queued_terminal_row_captures_no_sentry_event(
     db_session: AsyncSession,
     store: QueueJobStore,
-    monkeypatch: pytest.MonkeyPatch,
     status: JobStatus,
 ) -> None:
     """A terminal row is the race the reaper triad is meant to absorb.
@@ -220,9 +219,7 @@ async def test_start_if_queued_terminal_row_captures_no_sentry_event(
         row.status = status.value
         await db_session.flush()
 
-        with sentry_init_fixture() as init:
-            init(environment="test")
-            captured = capture_events_fixture(monkeypatch)()
+        with capture_sentry(environment="test") as captured:
             result = await store.start_if_queued(job.id)
         await db_session.commit()
 
@@ -234,7 +231,6 @@ async def test_start_if_queued_terminal_row_captures_no_sentry_event(
 async def test_start_if_queued_in_progress_row_captures_warning_event(
     db_session: AsyncSession,
     store: QueueJobStore,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An ``in_progress`` row means arq re-delivered a job already running.
 
@@ -250,9 +246,7 @@ async def test_start_if_queued_in_progress_row_captures_warning_event(
         picked_up = await store.start_if_queued(job.id)
         assert picked_up is not None
 
-        with sentry_init_fixture() as init:
-            init(environment="test")
-            captured = capture_events_fixture(monkeypatch)()
+        with capture_sentry(environment="test") as captured:
             result = await store.start_if_queued(job.id)
         await db_session.commit()
 
