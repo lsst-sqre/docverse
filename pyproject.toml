@@ -81,6 +81,7 @@ nox = [
 members = ["client"]
 
 [tool.uv.sources]
+safir = { git = "https://github.com/lsst-sqre/safir", branch = "tickets/DM-57358" }
 docverse = { workspace = true }
 
 [tool.setuptools_scm]
