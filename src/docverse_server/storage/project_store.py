@@ -498,7 +498,7 @@ class ProjectStore:
 
     @staticmethod
     def _search_page_cursors(
-        rows: Sequence[Row[Any]],
+        rows: Sequence[Row[SqlProject, Any]],
         *,
         cursor: ProjectSearchCursor | None,
         has_more: bool,
