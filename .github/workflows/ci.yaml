@@ -16,6 +16,10 @@ env:
       - "renovate/**"
       - "t/**"
       - "u/**"
+  # Releases are tagged "client/<version>" or "server/<version>". A
+  # repository ruleset stops those tags from being moved or deleted once
+  # they exist and published releases are immutable, so a release cut in
+  # error is superseded by the next version rather than re-tagged.
   release:
     types: [published]
 
@@ -304,6 +308,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [lint, typing, test, client-test, client-package]
+    # The pypi environment is configured in the repository settings to
+    # require a reviewer's approval and to deploy only from "client/*" tags,
+    # so this job waits for that approval after a client release is
+    # published. The package artifact keeps the repository's default 90-day
+    # retention, which outlasts the 30 days an approval can stay pending.
     environment:
       name: pypi
       url: https://pypi.org/p/docverse
