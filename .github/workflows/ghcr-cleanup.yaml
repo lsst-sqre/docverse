@@ -20,7 +20,7 @@ jobs:
       queue: max
 
     steps:
-      - uses: dataaxiom/ghcr-cleanup-action@v1
+      - uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
         with:
           delete-orphaned-images: true
           delete-tags: "tickets-*,t-*"
@@ -30,7 +30,7 @@ jobs:
 
       - name: Report status
         if: failure()
-        uses: ravsamhq/notify-slack-action@v2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
           notify_when: "failure"
