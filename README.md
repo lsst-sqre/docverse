@@ -16,6 +16,82 @@ make typing  # Run type checking
 make run     # Start the development server on port 8080
 ```
 
+## Updating dependencies
+
+The Python dependencies of the server and the client are pinned in
+`uv.lock`. The lint hooks are listed in `.pre-commit-config.yaml` and run
+by [prek](https://github.com/j178/prek). Each hook repository is pinned to
+a commit, with the tag of that commit in a comment:
+
+```yaml
+rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+```
+
+A pinned hook still installs its tool from PyPI. The pin protects against
+a moved tag in the hook repository only.
+
+### make update-deps
+
+```bash
+make update-deps  # Update uv.lock, the hooks and the uv version
+make update       # The same, followed by "make init"
+```
+
+`make update-deps` takes the newest release that is at least seven days
+old:
+
+- It updates every package in `uv.lock`.
+- It updates every hook with `prek autoupdate --freeze --cooldown-days 7`.
+  `--freeze` keeps the commit-and-comment form. A plain `prek autoupdate`
+  replaces the commits with tags, so update the hooks through this target.
+- It sets `UV_VERSION` in the workflows, which is the uv that the jobs
+  install, and the uv image in the `Dockerfile` to the newest uv release
+  that is at least seven days old (`scripts/update-uv-version.sh`). After
+  the target has run, that is also the uv release in `uv.lock` and the
+  release of the `uv-pre-commit` hook.
+
+The packages that Rubin Observatory publishes are exempt from the wait, so
+that a new release of Safir, for example, can be taken on the day it is
+published. They are listed in `UV_COOLDOWN_EXEMPT` in the `Makefile`
+(`rubin-gafaelfawr`, `rubin-repertoire`, `safir`, `safir-arq` and
+`safir-logging`). To exempt another package, add its name to that variable.
+
+The wait has one limit to know about. A release in `uv.lock` that is less
+than seven days old and not exempt, for example a security fix from a
+Dependabot pull request, moves back to an older release when the target
+runs. To take the newer release of that package again, run this after the
+target:
+
+```bash
+uv lock --upgrade-package <name>
+```
+
+The weekly Periodic CI workflow refreshes `uv.lock` with `make update-deps`
+before it runs the tests, so it tests the releases that the next
+`make update` would take.
+
+### Dependabot
+
+Dependabot opens grouped pull requests each month (`.github/dependabot.yml`).
+For Python and the hooks it waits seven days after a release, as
+`make update-deps` does:
+
+- `uv` updates `uv.lock`, and `pyproject.toml` where a version constraint
+  has to change, for the dependencies that `pyproject.toml` names. A package
+  that is only in `uv.lock` changes with a Dependabot security update or
+  with `make update-deps`.
+- `pre-commit` updates the hooks in `.pre-commit-config.yaml`: the pinned
+  commit and the tag in its comment together.
+- `github-actions`, `npm` (for `cloudflare-worker/`) and `docker` (the
+  Python base image) update the actions, the worker's dependencies and the
+  base image.
+
+Dependabot does not update `UV_VERSION` in the workflows or the uv image in
+the `Dockerfile`. Those two change with `make update-deps` only. After a
+Dependabot pull request, the uv in `uv.lock` or the `uv-pre-commit` hook can
+therefore be newer than the uv that the jobs install. No job compares these
+versions, and the next `make update-deps` brings them to the same release.
+
 ## Client package and releases
 
 The Python client in `client/` is a uv workspace member that is published
@@ -55,13 +131,11 @@ Two dependency groups pin the tools for these steps in `uv.lock`:
 - `packaging`, in the root `pyproject.toml`, holds `check-wheel-contents`
   and `twine`.
 
-The pins are updated with the rest of `uv.lock` by `make update-deps`.
-Dependabot does not update `uv.lock` in this repository. `make update-deps`
-also sets `UV_VERSION` in the workflows to the uv release in `uv.lock`,
-which is the uv that every job installs. The weekly Periodic CI workflow
-builds the client with the newest build tools and not the pinned ones, to
-give early notice when a new setuptools or setuptools_scm release breaks
-the build.
+The pins are updated with the rest of `uv.lock` (see
+[Updating dependencies](#updating-dependencies)). The weekly Periodic CI
+workflow builds the client with the newest build tools and not the pinned
+ones, to give early notice when a new setuptools or setuptools_scm release
+breaks the build.
 
 ### Releasing the client
 
