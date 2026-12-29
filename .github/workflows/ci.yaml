@@ -318,9 +318,14 @@ jobs:
 
       # The client is a uv workspace member, so it is built from the
       # repository root with --package, and the sdist and wheel land in the
-      # root's dist/ directory.
+      # root's dist/ directory. With SOURCE_DATE_EPOCH, the files in the
+      # wheel carry the date of the commit and not the time of the build, so
+      # two builds of one commit with the same build tools give an identical
+      # wheel. setuptools does not apply it to the sdist.
       - name: Build the client package
         run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          export SOURCE_DATE_EPOCH
           uv build --package docverse --no-sources --require-hashes \
             --build-constraints="${RUNNER_TEMP}/build-constraints.txt"
 

@@ -212,7 +212,10 @@ jobs:
       # setuptools_scm release breaks the build, which anyone who builds
       # from the sdist would run into as well.
       - name: Build the client
-        run: uv build --package docverse --no-sources
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          export SOURCE_DATE_EPOCH
+          uv build --package docverse --no-sources
 
       # The same checks as in the client-package job of ci.yaml.
       - name: Check the contents of the wheel
