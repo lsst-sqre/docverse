@@ -5,6 +5,13 @@
 # what catches a breaking upstream release before `make update` is run for a
 # release.
 #
+# The Python jobs refresh uv.lock with `make update-deps`, so they test the
+# releases that the next `make update` would take: the newest that are at
+# least seven days old, and the newest of the packages in the Makefile's
+# UV_COOLDOWN_EXEMPT list. The client sessions that resolve from PyPI, the
+# worker jobs and the client build take the newest releases without that
+# wait.
+#
 # docverse is a three-component monorepo, so every test path in `ci.yaml`
 # has a job here: the server (lint, typing, tests), the client (including
 # the older-Python and oldest-dependency matrices), the Cloudflare worker,

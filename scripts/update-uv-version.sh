@@ -1,6 +1,9 @@
 #!/bin/bash
 
-# Update uv version references based on the frozen version from uv.lock.
+# Update the uv version in the GitHub Actions workflows and the Dockerfile
+# to the newest uv release that is at least seven days old. "make update-deps"
+# runs this after it updates uv.lock with the same seven-day wait, so the uv
+# in uv.lock and the versions written here are the same release.
 
 # Bash "strict mode", to help catch problems and bugs in the shell script.
 # Every bash script you write should include this. See
@@ -12,9 +15,10 @@ set -euo pipefail
 # uv version rewrite rule that doesn't apply.
 shopt -s nullglob
 
-# Determine the current uv release version.
+# Determine the newest uv release that is at least seven days old.
 uv_version=$(echo uv \
              | uv pip compile - --quiet --no-header --no-annotate --no-config \
+                   --exclude-newer "7 days" \
              | sed -n 's/^uv==//p')
 
 # Replace the version in the env variables in GitHub Actions workflows.
