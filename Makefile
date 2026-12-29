@@ -25,12 +25,16 @@ UV_COOLDOWN_EXEMPT = rubin-gafaelfawr rubin-repertoire safir safir-arq \
 # release is less than seven days old, moves back to an older release. To
 # take a newer release of one package, run "uv lock --upgrade-package <name>"
 # after this target.
+#
+# "--freeze" keeps each prek hook pinned to a commit in
+# .pre-commit-config.yaml. Without it, "prek autoupdate" replaces the commits
+# with tags.
 .PHONY: update-deps
 update-deps:
 	uv lock --upgrade --exclude-newer "7 days" \
 	    $(foreach pkg,$(UV_COOLDOWN_EXEMPT),--exclude-newer-package $(pkg)=false)
 	uv lock
-	uv run --only-group=lint prek autoupdate --cooldown-days 7
+	uv run --only-group=lint prek autoupdate --freeze --cooldown-days 7
 	./scripts/update-uv-version.sh
 
 .PHONY: lint
