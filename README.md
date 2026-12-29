@@ -76,12 +76,11 @@ in which:
    built a second time. The artifact is kept for 30 days, so the upload
    can be approved, or re-run after a failure, within that time.
 
-If the build or a package check fails, `Upload client to PyPI` does not
-run and nothing is published. Release tags cannot be moved or deleted, so
-the fix goes to `main` and is released as the next version. To avoid
-that, confirm that `Build client package` passed on the commit to be
-tagged, or run the `packaging` session on it, before publishing the
-release.
+If the build, a package check or one of the lint, typing and test jobs
+fails, `Upload client to PyPI` does not run and nothing is published.
+Release tags cannot be moved or deleted, so the fix goes to `main` and is
+released as the next version. To avoid that, confirm that CI passed on the
+commit to be tagged before publishing the release.
 
 ## Application metrics
 

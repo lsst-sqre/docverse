@@ -16,6 +16,7 @@ This repository was originally created for LTD Keeper. During the codebase migra
 - **Type checking**: `uv run --only-group=nox nox -s typing`
 - **Server tests**: `uv run --only-group=nox nox -s test`
 - **Client tests**: `uv run --only-group=nox nox -s client_test`
+- **Client package build and checks**: `uv run --only-group=nox nox -s packaging`
 - **Running specific tests**: pass pytest args after `--`, e.g. `uv run --only-group=nox nox -s test -- tests/path/to/file_test.py`
 
 ## Test naming convention
