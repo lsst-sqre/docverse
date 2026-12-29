@@ -273,14 +273,15 @@ jobs:
                 && (startsWith(github.head_ref, 'tickets/')
                     || startsWith(github.head_ref, 't/'))) }}
 
-  # Builds the sdist and wheel of the client and stores them as an artifact.
-  # This runs on every CI run, not just releases, so a packaging regression
-  # (missing files, bad metadata, a version setuptools_scm can't derive)
-  # surfaces on the PR rather than on release day. On a client release, the
-  # artifact stored here is what client-pypi uploads: the release is not
-  # built a second time. This job runs the client's build backend, so it
-  # holds only the read-only default token, and it restores no uv cache, so
-  # the distribution is always built from freshly downloaded packages.
+  # Builds the sdist and wheel of the client, stores them as an artifact and
+  # checks them. This runs on every CI run, not just releases, so a packaging
+  # regression (missing files, bad metadata, a version setuptools_scm can't
+  # derive) surfaces on the PR rather than on release day. On a client
+  # release, the artifact stored here is what client-pypi uploads: the
+  # release is not built a second time. This job runs the client's build
+  # backend, so it holds only the read-only default token, and it restores
+  # no uv cache, so the distribution is always built from freshly downloaded
+  # packages.
   client-package:
     name: Build client package
     runs-on: ubuntu-latest
@@ -334,6 +335,17 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 30
+
+      # The remaining checks run tools that the build does not need, so they
+      # come after the distribution is stored and cannot change the files
+      # that get published. A failed check still fails this job, which the
+      # client-pypi job needs. The tools are pinned in uv.lock through the
+      # "packaging" dependency group.
+      - name: Check the contents of the wheel
+        run: uv run --locked --only-group=packaging check-wheel-contents dist/*.whl
+
+      - name: Check the package metadata and README
+        run: uv run --locked --only-group=packaging twine check --strict dist/*
 
   client-pypi:
     name: Upload client to PyPI

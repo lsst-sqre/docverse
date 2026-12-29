@@ -69,6 +69,14 @@ nox = [
     "structlog",
     "testcontainers[postgres]",
 ]
+packaging = [
+    # Checks on the built sdist and wheel of the client (nox -s packaging and
+    # the client packaging jobs in GitHub Actions), pinned through uv.lock.
+    # The tools that build the client are pinned separately, by the "build"
+    # dependency group in client/pyproject.toml.
+    "check-wheel-contents",
+    "twine",
+]
 
 [tool.uv.workspace]
 members = ["client"]
