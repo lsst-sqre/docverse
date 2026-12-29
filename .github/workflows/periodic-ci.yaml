@@ -206,9 +206,13 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
 
+      # This is the build of the client-package job of ci.yaml, except that
+      # it uses the newest releases of the build tools and not the versions
+      # pinned in uv.lock. It gives early notice when a new setuptools or
+      # setuptools_scm release breaks the build, which anyone who builds
+      # from the sdist would run into as well.
       - name: Build the client
-        run: uv build --no-sources
-        working-directory: client
+        run: uv build --package docverse --no-sources
 
       - name: Report status
         if: failure()

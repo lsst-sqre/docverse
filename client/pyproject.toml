@@ -15,6 +15,8 @@ dependencies = [
 docverse = "docverse._cli:main"
 
 [build-system]
+# Keep in sync with the "build" dependency group below, which pins these
+# requirements in uv.lock for the release build.
 requires = [
     "setuptools>=75",
     "setuptools_scm[toml]>=8",
@@ -22,6 +24,17 @@ requires = [
 build-backend = "setuptools.build_meta"
 
 [dependency-groups]
+build = [
+    # The requirements of this package's [build-system], repeated here so
+    # that uv.lock pins them with hashes. The build of the client for PyPI
+    # (the client-package job in GitHub Actions) and nox -s packaging accept
+    # only the versions pinned here. Keep this list the same as
+    # build-system.requires above. The group belongs to this workspace
+    # member and not to the root, so it is selected with
+    # "uv export --package docverse --only-group=build".
+    "setuptools>=75",
+    "setuptools_scm[toml]>=8",
+]
 dev = [
     "coverage[toml]",
     # respx, which pytest-httpx2 patches onto HTTPX2, still speaks HTTPX:
