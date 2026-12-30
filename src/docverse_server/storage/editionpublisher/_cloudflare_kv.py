@@ -502,8 +502,9 @@ class CloudflareKvEditionPublisher:
         question is "is a usable pointer published here?" and both
         answers are no.
 
-        A ``429``, a transient 5xx, or a transient transport failure is
-        retried with the same backoff policy the pointer write uses.
+        The read uses the pointer write's backoff policy for ``429``,
+        transient 5xx responses (including Cloudflare ``520`` through
+        ``524``), and transient transport failures.
         Unlike the write, this call is off the publish critical path, so
         a chunk that fails takes the whole read with it rather than
         returning a half-read view — a missing pointer is exactly the

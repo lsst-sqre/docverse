@@ -285,9 +285,12 @@ async def test_retry_request_returns_the_exhausted_response() -> None:
 
 
 @pytest.mark.asyncio
-async def test_retry_request_does_not_retry_a_client_error() -> None:
-    """A 403 is a bad token; another attempt cannot fix it."""
-    send, attempts = _sender(httpx2.Response(403), httpx2.Response(200))
+@pytest.mark.parametrize("status", [403, 525, 526, 530])
+async def test_retry_request_does_not_retry_configuration_errors(
+    status: int,
+) -> None:
+    """Token and Cloudflare configuration errors fail on the first try."""
+    send, attempts = _sender(httpx2.Response(status), httpx2.Response(200))
 
     outcome = await retry_request(
         send,
@@ -297,7 +300,7 @@ async def test_retry_request_does_not_retry_a_client_error() -> None:
     )
 
     assert attempts == [1]
-    assert outcome.response.status_code == 403
+    assert outcome.response.status_code == status
     assert outcome.retryable is False
 
 
