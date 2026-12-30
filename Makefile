@@ -18,8 +18,8 @@ PREK_EXCLUDE_TAGS = '*-{alpha,beta,rc}*' '*[0-9]{a,b,rc}[0-9]*' '*.dev[0-9]*'
 
 # Updates every package in uv.lock, every prek hook and the uv version in the
 # workflows and the Dockerfile to the newest release that is at least seven
-# days old. This is the same wait as the cooldown of the "uv" and
-# "pre-commit" updates in .github/dependabot.yml.
+# days old. This is the same wait as the Dependabot cooldown in
+# .github/dependabot.yml.
 #
 # The first "uv lock" records the seven-day cutoff in uv.lock. With that
 # record, "uv lock --check", "uv sync --locked" and "uv export --locked" fail

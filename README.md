@@ -77,8 +77,8 @@ before it runs the tests, so it tests the releases that the next
 ### Dependabot
 
 Dependabot opens grouped pull requests each month (`.github/dependabot.yml`).
-For Python and the hooks it waits seven days after a release, as
-`make update-deps` does:
+For every update it waits seven days after a release, as `make update-deps`
+does. Dependabot security updates do not wait.
 
 - `uv` updates `uv.lock`, and `pyproject.toml` where a version constraint
   has to change, for the dependencies that `pyproject.toml` names. A package
