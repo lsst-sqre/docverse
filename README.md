@@ -42,8 +42,12 @@ old:
 
 - It updates every package in `uv.lock`.
 - It updates every hook with `prek autoupdate --freeze --cooldown-days 7`.
-  `--freeze` keeps the commit-and-comment form. A plain `prek autoupdate`
-  replaces the commits with tags, so update the hooks through this target.
+  `--freeze` keeps the commit-and-comment form. The target also passes the
+  tag patterns in `PREK_EXCLUDE_TAGS` in the `Makefile` as `--exclude-tag`
+  options, so that a hook does not move to a pre-release tag such as
+  `v4.0.0-alpha.8` or `10.0.0b4`. A plain `prek autoupdate` replaces the
+  commits with tags and takes pre-releases, so update the hooks through
+  this target.
 - It sets `UV_VERSION` in the workflows, which is the uv that the jobs
   install, and the uv image in the `Dockerfile` to the newest uv release
   that is at least seven days old (`scripts/update-uv-version.sh`). After
