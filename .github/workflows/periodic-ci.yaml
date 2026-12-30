@@ -22,14 +22,10 @@
 
 name: Periodic CI
 
-env:
-  # The uv release that the jobs install. The uv documentation recommends
-  # pinning this. "make update-deps" updates it together with the uv in
-  # uv.lock, the uv image in the Dockerfile and the uv-pre-commit hook in
-  # .pre-commit-config.yaml. Dependabot can move the uv in uv.lock and the
-  # hook on its own; this value then stays behind until the next
-  # "make update-deps". No job compares the versions.
-  UV_VERSION: "0.14.0"
+# Every job installs the uv release that uv.lock pins, through the
+# "version-file" input of setup-uv. A new uv release reaches the jobs only
+# through a change to uv.lock: "make update-deps" or a Dependabot "uv" pull
+# request.
 
 "on":
   schedule:
@@ -56,7 +52,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Update dependencies
         run: make update-deps
@@ -92,7 +88,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Update dependencies
         run: make update-deps
@@ -173,7 +169,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Update Python dependencies
         run: make update-deps
@@ -213,7 +209,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       # This is the build of the client-package job of ci.yaml, except that
       # it uses the newest releases of the build tools and not the versions

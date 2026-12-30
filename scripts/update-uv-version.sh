@@ -1,9 +1,10 @@
 #!/bin/bash
 
-# Update the uv version in the GitHub Actions workflows and the Dockerfile
-# to the newest uv release that is at least seven days old. "make update-deps"
-# runs this after it updates uv.lock with the same seven-day wait, so the uv
-# in uv.lock and the versions written here are the same release.
+# Update the uv image in the Dockerfile to the uv release that uv.lock pins.
+# "make update-deps" runs this after it updates uv.lock.
+#
+# The GitHub Actions workflows need no such update. Their setup-uv steps read
+# the uv version from uv.lock ("version-file: uv.lock").
 
 # Bash "strict mode", to help catch problems and bugs in the shell script.
 # Every bash script you write should include this. See
@@ -11,29 +12,24 @@
 set -euo pipefail
 
 # Expand non-matching globs to the empty list instead of the glob so that
-# packages that don't have one of the affected files can silently skip the
-# uv version rewrite rule that doesn't apply.
+# packages that have no Dockerfile can silently skip the rewrite.
 shopt -s nullglob
 
-# Determine the newest uv release that is at least seven days old.
-uv_version=$(echo uv \
-             | uv pip compile - --quiet --no-header --no-annotate --no-config \
-                   --exclude-newer "7 days" \
-             | sed -n 's/^uv==//p')
+# Read the version of the uv package from uv.lock.
+uv_version=$(awk '
+    /^name = "uv"$/ {
+        getline
+        if ($1 == "version") {
+            gsub(/"/, "", $3)
+            print $3
+        }
+    }' uv.lock)
+if ! [[ "$uv_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Cannot read the uv version from uv.lock (got '$uv_version')" >&2
+    exit 1
+fi
 
-# Replace the version in the env variables in GitHub Actions workflows.
-for f in .github/workflows/*.yaml; do
-    sed "s/UV_VERSION: .*/UV_VERSION: \"$uv_version\"/" "$f" >"$f.n"
-    if ! cmp -s "$f" "${f}.n"; then
-        echo "Updating UV_VERSION to $uv_version in $f"
-        mv "${f}.n" "$f"
-    else
-        rm "${f}.n"
-    fi
-done
-
-# Replace the version in any Dockerfiles. Allow for copying this script into
-# packages that have no Dockerfile.
+# Replace the version in any Dockerfiles.
 for f in Dockerfile*; do
     sed "s/uv:[0-9][0-9.]*/uv:$uv_version/" "$f" >"${f}.n"
     if ! cmp -s "$f" "${f}.n"; then

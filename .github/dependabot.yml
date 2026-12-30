@@ -19,8 +19,8 @@ updates:
   # "make update-deps".
   #
   # uv is one of those dependencies, so a pull request from this entry can
-  # move the uv release in uv.lock. The uv version in the workflows and the
-  # uv image in the Dockerfile change with "make update-deps" only. No job
+  # move the uv release in uv.lock, which the workflows install. The uv
+  # image in the Dockerfile changes with "make update-deps" only. No job
   # compares these versions.
   - package-ecosystem: "uv"
     directory: "/"
@@ -81,7 +81,7 @@ updates:
   #
   # The uv-pre-commit hook is one of them, so a pull request from this entry
   # can move the uv release that the uv-lock hook runs ahead of the uv
-  # version in the workflows. No job compares these versions.
+  # release in uv.lock. No job compares these versions.
   - package-ecosystem: "pre-commit"
     directory: "/"
     schedule:

@@ -33,7 +33,7 @@ a moved tag in the hook repository only.
 ### make update-deps
 
 ```bash
-make update-deps  # Update uv.lock, the hooks and the uv version
+make update-deps  # Update uv.lock, the hooks and the uv image
 make update       # The same, followed by "make init"
 ```
 
@@ -48,11 +48,11 @@ old:
   `v4.0.0-alpha.8` or `10.0.0b4`. A plain `prek autoupdate` replaces the
   commits with tags and takes pre-releases, so update the hooks through
   this target.
-- It sets `UV_VERSION` in the workflows, which is the uv that the jobs
-  install, and the uv image in the `Dockerfile` to the newest uv release
-  that is at least seven days old (`scripts/update-uv-version.sh`). After
-  the target has run, that is also the uv release in `uv.lock` and the
-  release of the `uv-pre-commit` hook.
+- It sets the uv image in the `Dockerfile` to the uv release that `uv.lock`
+  pins (`scripts/update-uv-version.sh`). After the target has run, that is
+  also the release of the `uv-pre-commit` hook. The workflows need no
+  update: their setup-uv steps install the uv release in `uv.lock`
+  (`version-file: uv.lock`).
 
 The packages that Rubin Observatory publishes are exempt from the wait, so
 that a new release of Safir, for example, can be taken on the day it is
@@ -90,11 +90,11 @@ does. Dependabot security updates do not wait.
   Python base image) update the actions, the worker's dependencies and the
   base image.
 
-Dependabot does not update `UV_VERSION` in the workflows or the uv image in
-the `Dockerfile`. Those two change with `make update-deps` only. After a
-Dependabot pull request, the uv in `uv.lock` or the `uv-pre-commit` hook can
-therefore be newer than the uv that the jobs install. No job compares these
-versions, and the next `make update-deps` brings them to the same release.
+Dependabot does not update the uv image in the `Dockerfile`. It changes
+with `make update-deps` only. After a Dependabot pull request, the uv in
+`uv.lock`, which the jobs install, or the `uv-pre-commit` hook can therefore
+be newer than the uv in the image. No job compares these versions, and the
+next `make update-deps` brings them to the same release.
 
 ## Client package and releases
 
