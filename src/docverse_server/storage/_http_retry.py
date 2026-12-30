@@ -84,10 +84,13 @@ DEFAULT_BASE_BACKOFF_SECONDS = 0.5
 #: argument raises the ceiling; it never removes one.
 MAX_BACKOFF_SECONDS = 10.0
 
-#: Status codes worth retrying: rate limiting plus the transient 5xx
-#: family. Every other 4xx is a client-side mistake (bad token, wrong
-#: zone, malformed body) that a retry cannot fix.
-RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+#: Retry rate limits and transient server errors, including Cloudflare
+#: 520 through 524 when an origin fails to respond as expected.
+#: Leave 525, 526 and 530 out since they can indicate persistent TLS
+#: or DNS configuration problems.
+RETRYABLE_STATUS_CODES = frozenset(
+    {429, 500, 502, 503, 504, 520, 521, 522, 523, 524}
+)
 
 #: Transport failures worth retrying, as a tuple suitable for ``except``.
 #: These are the cases where no response came back at all but the

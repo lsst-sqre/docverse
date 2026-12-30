@@ -27,6 +27,7 @@ def _make_publisher(
     namespace_id: str = "ns-456",
     api_token: str = "token-789",
     max_attempts: int = 4,
+    base_backoff_seconds: float = 0.0,
 ) -> tuple[CloudflareKvEditionPublisher, httpx2.AsyncClient]:
     client = httpx2.AsyncClient(transport=handler)
     publisher = CloudflareKvEditionPublisher(
@@ -36,7 +37,7 @@ def _make_publisher(
         http_client=client,
         logger=structlog.get_logger("test"),
         max_attempts=max_attempts,
-        base_backoff_seconds=0.0,
+        base_backoff_seconds=base_backoff_seconds,
     )
     return publisher, client
 
@@ -657,9 +658,13 @@ async def test_get_pointers_issues_no_request_for_no_keys() -> None:
 
 
 @pytest.mark.asyncio
-async def test_get_pointers_retries_5xx_then_succeeds() -> None:
+@pytest.mark.parametrize("first_status", [503, 520, 521, 522, 523, 524])
+async def test_get_pointers_retries_5xx_then_succeeds(
+    first_status: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The read-back shares the pointer write's backoff helper."""
-    statuses = [503, 200]
+    delays = _record_sleeps(monkeypatch)
+    statuses = [first_status, 200]
     attempts: list[int] = []
 
     def handler(request: httpx2.Request) -> httpx2.Response:
@@ -681,25 +686,30 @@ async def test_get_pointers_retries_5xx_then_succeeds() -> None:
             },
         )
 
-    publisher, client = _make_publisher(httpx2.MockTransport(handler))
+    publisher, client = _make_publisher(
+        httpx2.MockTransport(handler), base_backoff_seconds=0.5
+    )
     async with client, publisher as pub:
         pointers = await pub.get_pointers(["myproject/main"])
 
     assert attempts == [1, 2]
+    assert delays == [0.5]
     assert pointers["myproject/main"] is not None
 
 
 @pytest.mark.asyncio
-async def test_get_pointers_raises_on_persistent_5xx() -> None:
+@pytest.mark.parametrize("status", [503, 520])
+async def test_get_pointers_raises_on_persistent_5xx(status: int) -> None:
     """A failed read is never reported as an edge with no pointers.
 
     Returning a partial (or empty) view would tell the reconciler every
     edition had lost its pointer and re-drive a whole org's publishes
     over an HTTP outage, so the chunk's failure takes the read with it.
     """
+    body = "<html>Origin error</html>"
 
     def handler(request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(503, json={"errors": ["boom"]})
+        return httpx2.Response(status, html=body)
 
     with capture_logs() as logs:
         publisher, client = _make_publisher(
@@ -709,10 +719,13 @@ async def test_get_pointers_raises_on_persistent_5xx() -> None:
             with pytest.raises(httpx2.HTTPStatusError) as excinfo:
                 await pub.get_pointers(["myproject/main"])
 
-    assert excinfo.value.response.status_code == 503
+    assert excinfo.value.response.status_code == status
     errors = [entry for entry in logs if entry["log_level"] == "error"]
     assert len(errors) == 1
     assert errors[0]["attempts"] == 2
+    assert errors[0]["retryable"] is True
+    assert errors[0]["status_code"] == status
+    assert errors[0]["response_body"] == body
 
 
 @pytest.mark.asyncio
