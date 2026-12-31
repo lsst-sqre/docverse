@@ -6,8 +6,33 @@ updates:
       interval: "monthly"
       time: "03:00"
       timezone: "America/New_York"
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
+        patterns:
+          - "*"
+
+  # The "uv" ecosystem updates pyproject.toml and uv.lock together. These
+  # updates cover the dependencies that pyproject.toml names. A package that
+  # is only in uv.lock changes with a security update or with
+  # "make update-deps".
+  #
+  # uv is one of those dependencies, so a pull request from this entry can
+  # move the uv release in uv.lock, which the workflows install. The uv
+  # image in the Dockerfile changes with "make update-deps" only. No job
+  # compares these versions.
+  - package-ecosystem: "uv"
+    directory: "/"
+    versioning-strategy: "increase-if-necessary"
+    schedule:
+      interval: "monthly"
+      time: "03:00"
+      timezone: "America/New_York"
+    cooldown:
+      default-days: 7
+    groups:
+      uv:
         patterns:
           - "*"
 
@@ -17,6 +42,8 @@ updates:
       interval: "monthly"
       time: "03:00"
       timezone: "America/New_York"
+    cooldown:
+      default-days: 7
     groups:
       npm:
         patterns:
@@ -36,6 +63,8 @@ updates:
       interval: "monthly"
       time: "03:00"
       timezone: "America/New_York"
+    cooldown:
+      default-days: 7
     groups:
       docker:
         patterns:
@@ -45,3 +74,23 @@ updates:
         update-types:
           - "version-update:semver-major"
           - "version-update:semver-minor"
+
+  # The "pre-commit" ecosystem updates the hooks in .pre-commit-config.yaml,
+  # which prek runs. It updates the commit in the "rev" of each hook
+  # repository together with the tag in its "frozen" comment.
+  #
+  # The uv-pre-commit hook is one of them, so a pull request from this entry
+  # can move the uv release that the uv-lock hook runs ahead of the uv
+  # release in uv.lock. No job compares these versions.
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      time: "03:00"
+      timezone: "America/New_York"
+    cooldown:
+      default-days: 7
+    groups:
+      pre-commit:
+        patterns:
+          - "*"

@@ -5,6 +5,13 @@
 # what catches a breaking upstream release before `make update` is run for a
 # release.
 #
+# The Python jobs refresh uv.lock with `make update-deps`, so they test the
+# releases that the next `make update` would take: the newest that are at
+# least seven days old, and the newest of the packages in the Makefile's
+# UV_COOLDOWN_EXEMPT list. The client sessions that resolve from PyPI, the
+# worker jobs and the client build take the newest releases without that
+# wait.
+#
 # docverse is a three-component monorepo, so every test path in `ci.yaml`
 # has a job here: the server (lint, typing, tests), the client (including
 # the older-Python and oldest-dependency matrices), the Cloudflare worker,
@@ -15,12 +22,10 @@
 
 name: Periodic CI
 
-env:
-  # Current supported uv version. The uv documentation recommends pinning
-  # this. The version should match the version used in
-  # .pre-commit-config.yaml and frozen in uv.lock. It is updated by
-  # make update-deps.
-  UV_VERSION: "0.14.0"
+# Every job installs the uv release that uv.lock pins, through the
+# "version-file" input of setup-uv. A new uv release reaches the jobs only
+# through a change to uv.lock: "make update-deps" or a Dependabot "uv" pull
+# request.
 
 "on":
   schedule:
@@ -39,14 +44,15 @@ jobs:
     timeout-minutes: 35
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Update dependencies
         run: make update-deps
@@ -56,7 +62,7 @@ jobs:
 
       - name: Report status
         if: failure()
-        uses: ravsamhq/notify-slack-action@v2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
           notify_when: "failure"
@@ -74,14 +80,15 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Update dependencies
         run: make update-deps
@@ -95,7 +102,7 @@ jobs:
 
       - name: Report status
         if: failure()
-        uses: ravsamhq/notify-slack-action@v2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
           notify_when: "failure"
@@ -111,9 +118,11 @@ jobs:
         working-directory: cloudflare-worker
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: cloudflare-worker/package.json
 
@@ -133,7 +142,7 @@ jobs:
 
       - name: Report status
         if: failure()
-        uses: ravsamhq/notify-slack-action@v2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
           notify_when: "failure"
@@ -148,18 +157,19 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: cloudflare-worker/package.json
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Update Python dependencies
         run: make update-deps
@@ -175,7 +185,7 @@ jobs:
 
       - name: Report status
         if: failure()
-        uses: ravsamhq/notify-slack-action@v2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
           notify_when: "failure"
@@ -191,22 +201,37 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
+      # This is the build of the client-package job of ci.yaml, except that
+      # it uses the newest releases of the build tools and not the versions
+      # pinned in uv.lock. It gives early notice when a new setuptools or
+      # setuptools_scm release breaks the build, which anyone who builds
+      # from the sdist would run into as well.
       - name: Build the client
-        run: uv build --no-sources
-        working-directory: client
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          export SOURCE_DATE_EPOCH
+          uv build --package docverse --no-sources
+
+      # The same checks as in the client-package job of ci.yaml.
+      - name: Check the contents of the wheel
+        run: uv run --locked --only-group=packaging check-wheel-contents dist/*.whl
+
+      - name: Check the package metadata and README
+        run: uv run --locked --only-group=packaging twine check --strict dist/*
 
       - name: Report status
         if: failure()
-        uses: ravsamhq/notify-slack-action@v2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
           notify_when: "failure"

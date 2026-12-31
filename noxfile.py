@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 from itertools import pairwise
 from pathlib import Path, PurePosixPath
@@ -473,6 +474,56 @@ def deploy_worker_test(session: nox.Session) -> None:
         "client/tests/deploy_worker_integration_test.py",
         *session.posargs,
     )
+
+
+@session(
+    name="packaging", uv_only_groups=["packaging"], uv_no_install_project=True
+)
+def packaging(session: nox.Session) -> None:
+    """Build the client's PyPI package and check it.
+
+    The build and the checks are the ones that the ``client-package`` job
+    in GitHub Actions runs for a client release. The build accepts only the
+    build tools that uv.lock pins through the ``build`` dependency group of
+    ``client/pyproject.toml``, and it dates the files in the wheel by the
+    last commit, as that job does.
+    """
+    dist = Path("dist")
+    if dist.exists():
+        shutil.rmtree(dist)
+    constraints = Path(session.create_tmp()) / "build-constraints.txt"
+    session.run(
+        "uv",
+        "export",
+        "--locked",
+        "--package=docverse",
+        "--only-group=build",
+        "--format=requirements-txt",
+        f"--output-file={constraints}",
+        external=True,
+        silent=True,
+    )
+    commit_time = subprocess.run(
+        ["git", "log", "-1", "--pretty=%ct"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    session.run(
+        "uv",
+        "build",
+        "--package=docverse",
+        "--no-sources",
+        "--require-hashes",
+        f"--build-constraints={constraints}",
+        external=True,
+        env={"SOURCE_DATE_EPOCH": commit_time},
+    )
+    # uv build also writes a .gitignore to dist/, so name the files to check.
+    wheels = [str(p) for p in dist.glob("*.whl")]
+    sdists = [str(p) for p in dist.glob("*.tar.gz")]
+    session.run("check-wheel-contents", *wheels)
+    session.run("twine", "check", "--strict", *wheels, *sdists)
 
 
 @nox.session

@@ -1,11 +1,9 @@
 name: CI
 
-env:
-  # Current supported uv version. The uv documentation recommends pinning
-  # this. The version should match the version used in
-  # .pre-commit-config.yaml and frozen in uv.lock. It is updated by
-  # make update-deps.
-  UV_VERSION: "0.14.0"
+# Every job installs the uv release that uv.lock pins, through the
+# "version-file" input of setup-uv. A new uv release reaches the jobs only
+# through a change to uv.lock: "make update-deps" or a Dependabot "uv" pull
+# request.
 
 "on":
   merge_group: {}
@@ -16,8 +14,17 @@ env:
       - "renovate/**"
       - "t/**"
       - "u/**"
+  # Releases are tagged "client/<version>" or "server/<version>". A
+  # repository ruleset stops those tags from being moved or deleted once
+  # they exist and published releases are immutable, so a release cut in
+  # error is superseded by the next version rather than re-tagged.
   release:
     types: [published]
+
+# The default for every job. A job that needs more declares its own
+# permissions block, which replaces this one for that job.
+permissions:
+  contents: read
 
 jobs:
   worker-test:
@@ -27,8 +34,10 @@ jobs:
       run:
         working-directory: cloudflare-worker
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: cloudflare-worker/package.json
           cache: npm
@@ -42,17 +51,19 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: ".python-version"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Run linters
         run: uv run --only-group=lint prek run --all-files
@@ -66,19 +77,20 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: ".python-version"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Run typing
         run: uv run --only-group=nox nox -s typing
@@ -88,19 +100,20 @@ jobs:
     timeout-minutes: 20
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: ".python-version"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Run tests
         run: uv run --only-group=nox nox -s test
@@ -110,21 +123,22 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: |
             3.12
             3.13
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Run client tests
         run: >-
@@ -137,17 +151,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: ".python-version"
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: cloudflare-worker/package.json
           cache: npm
@@ -158,9 +173,9 @@ jobs:
         working-directory: cloudflare-worker
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Run deploy-worker integration test
         run: uv run --only-group=nox nox -s deploy_worker_test
@@ -181,14 +196,15 @@ jobs:
       image-tag: ${{ steps.image.outputs.tag }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ env.UV_VERSION }}
+          version-file: uv.lock
 
       - name: Derive versions with setuptools_scm
         id: scm
@@ -223,7 +239,14 @@ jobs:
       group: docker
       queue: max
     needs: [version, typing, test, client-test, worker-test, deploy-worker-test]
-    uses: lsst-sqre/multiplatform-build-and-push/.github/workflows/build.yaml@v4
+    # The called workflow declares these four permissions, so the caller has
+    # to grant all of them. packages: write pushes the image to ghcr.io.
+    permissions:
+      actions: write
+      contents: read
+      packages: write
+      statuses: read
+    uses: lsst-sqre/multiplatform-build-and-push/.github/workflows/build.yaml@770543c84e2ce865d26e958c29542ea4a37d9c58 # v4.0.2
     with:
       images: ghcr.io/${{ github.repository }}
       # Empty except on server releases; see the version job.
@@ -248,40 +271,96 @@ jobs:
                 && (startsWith(github.head_ref, 'tickets/')
                     || startsWith(github.head_ref, 't/'))) }}
 
+  # Builds the sdist and wheel of the client, stores them as an artifact and
+  # checks them. This runs on every CI run, not just releases, so a packaging
+  # regression (missing files, bad metadata, a version setuptools_scm can't
+  # derive) surfaces on the PR rather than on release day. On a client
+  # release, the artifact stored here is what client-pypi uploads: the
+  # release is not built a second time. This job runs the client's build
+  # backend, so it holds only the read-only default token, and it restores
+  # no uv cache, so the distribution is always built from freshly downloaded
+  # packages.
   client-package:
     name: Build client package
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Runs on every CI run, not just releases, so a packaging regression
-    # (missing files, bad metadata, a version setuptools_scm can't derive)
-    # surfaces on the PR rather than on release day. The artifact it
-    # uploads is what client-pypi publishes: the release never rebuilds.
-    #
-    # hynek's action is used instead of lsst-sqre/build-and-publish-to-pypi
-    # because the client is a uv workspace member: `uv build` inside
-    # `client/` writes to the *workspace root's* dist/, so a publish step
-    # that looks in `client/dist/` finds nothing. This action passes an
-    # explicit --out-dir and also inspects the wheel and sdist (contents
-    # tree, twine check, metadata render) in the job summary.
-    outputs:
-      artifact-name: ${{ steps.build.outputs.artifact-name }}
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # full history for setuptools_scm
+          persist-credentials: false
 
-      - name: Build and inspect the client package
-        id: build
-        uses: hynek/build-and-inspect-python-package@v3.0.2
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          path: client
+          python-version-file: ".python-version"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: uv.lock
+          enable-cache: false
+
+      # The build tools (setuptools, setuptools_scm and what they depend on)
+      # are pinned with hashes in uv.lock through the "build" dependency
+      # group of client/pyproject.toml, which repeats the client's
+      # build-system.requires. This step writes those pins to a constraints
+      # file, and the build below fails if it needs a package that is not
+      # pinned there or whose hash differs.
+      - name: Write the build constraints
+        run: >
+          uv export --locked --package docverse --only-group=build
+          --format=requirements-txt
+          --output-file="${RUNNER_TEMP}/build-constraints.txt"
+
+      # The client is a uv workspace member, so it is built from the
+      # repository root with --package, and the sdist and wheel land in the
+      # root's dist/ directory. With SOURCE_DATE_EPOCH, the files in the
+      # wheel carry the date of the commit and not the time of the build, so
+      # two builds of one commit with the same build tools give an identical
+      # wheel. setuptools does not apply it to the sdist.
+      - name: Build the client package
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --pretty=%ct)"
+          export SOURCE_DATE_EPOCH
+          uv build --package docverse --no-sources --require-hashes \
+            --build-constraints="${RUNNER_TEMP}/build-constraints.txt"
+
+      # The client-pypi job downloads this artifact after the pypi
+      # environment is approved, and again if it is re-run on its own after a
+      # failed upload. An approval can stay pending for 30 days and a job can
+      # be re-run for 30 days, so the artifact has to last that long.
+      - name: Store the distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: client-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+      # The remaining checks run tools that the build does not need, so they
+      # come after the distribution is stored and cannot change the files
+      # that get published. A failed check still fails this job, which the
+      # client-pypi job needs. The tools are pinned in uv.lock through the
+      # "packaging" dependency group.
+      - name: Check the contents of the wheel
+        run: uv run --locked --only-group=packaging check-wheel-contents dist/*.whl
+
+      - name: Check the package metadata and README
+        run: uv run --locked --only-group=packaging twine check --strict dist/*
 
   client-pypi:
     name: Upload client to PyPI
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [lint, typing, test, client-test, client-package]
+    # The pypi environment is configured in the repository settings to
+    # require a reviewer's approval and to deploy only from "client/*" tags,
+    # so this job waits for that approval after a client release is
+    # published. It checks out nothing and runs no project code: it only
+    # downloads the client-dist artifact that client-package stored in the
+    # same run and publishes it.
     environment:
       name: pypi
       url: https://pypi.org/p/docverse
@@ -293,10 +372,10 @@ jobs:
 
     steps:
       - name: Download the built package
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ needs.client-package.outputs.artifact-name }}
+          name: client-dist
           path: dist
 
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@v1.14.3
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
