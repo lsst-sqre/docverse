@@ -58,21 +58,65 @@ The packages that Rubin Observatory publishes are exempt from the wait, so
 that a new release of Safir, for example, can be taken on the day it is
 published. They are listed in `UV_COOLDOWN_EXEMPT` in the `Makefile`
 (`rubin-gafaelfawr`, `rubin-repertoire`, `safir`, `safir-arq` and
-`safir-logging`). To exempt another package, add its name to that variable.
-
-The wait has one limit to know about. A release in `uv.lock` that is less
-than seven days old and not exempt, for example a security fix from a
-Dependabot pull request, moves back to an older release when the target
-runs. To take the newer release of that package again, run this after the
-target:
-
-```bash
-uv lock --upgrade-package <name>
-```
+`safir-logging`). To exempt another package for good, add its name to that
+variable.
 
 The weekly Periodic CI workflow refreshes `uv.lock` with `make update-deps`
 before it runs the tests, so it tests the releases that the next
 `make update` would take.
+
+### When the wait blocks a release you need
+
+`make update-deps` cannot take a release that is less than seven days old
+unless the package is exempt. You see that in two ways:
+
+- A `pyproject.toml` requires such a release, because you or a Dependabot
+  security update raised a requirement. `make update-deps` stops with
+  "No solution found", and the Python jobs of the Periodic CI workflow fail
+  at their "Update dependencies" step, until the release is seven days old.
+- `uv.lock` holds such a release and no `pyproject.toml` requires it, for
+  example after a Dependabot security update of a package that only
+  `uv.lock` names. `make update-deps` moves the package back to an older
+  release. Running `uv lock --upgrade-package <name>` after the target
+  takes the newer release again, but only until the next run.
+
+To keep the release, exempt the package for now and pin it, in one commit:
+
+1. In the `Makefile`, below the `UV_COOLDOWN_EXEMPT` list:
+
+   ```make
+   # Temporary: example-package 1.2.3 (released 2027-01-05).
+   # Remove with its constraint in pyproject.toml after 2027-01-12:
+   # https://github.com/lsst-sqre/docverse/issues/<number>
+   UV_COOLDOWN_EXEMPT += example-package
+   ```
+
+2. In the root `pyproject.toml`, add a `[tool.uv]` table above
+   `[tool.uv.workspace]`:
+
+   ```toml
+   [tool.uv]
+   # Temporary: see UV_COOLDOWN_EXEMPT in the Makefile.
+   constraint-dependencies = ["example-package==1.2.3"]
+   ```
+
+   Docverse is a uv workspace, so the constraint goes in the root file and
+   not in `client/pyproject.toml`. It applies to the server and the client.
+   If the table or the key is already there, add the entry to it.
+
+   The pin is needed. An exempt package gets its newest release with no
+   wait, so without the pin a later `make update-deps` could take a
+   release that is newer than the one you checked.
+
+3. Open an issue to remove both, and link it in the `Makefile` comment.
+
+Then run `make update-deps`, or `uv lock` to change nothing else, and
+commit `uv.lock` with the two files. `uv.lock` records the constraint, and
+the `uv-lock` lint hook and the `--locked` commands in CI fail when the two
+differ.
+
+When the release is seven days old, delete the `+=` line and the
+constraint, and run `make update-deps`.
 
 ### Dependabot
 

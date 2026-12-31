@@ -8,6 +8,11 @@ update: update-deps init
 
 # Packages that Rubin Observatory publishes. "make update-deps" takes a new
 # release of these right away, without the seven-day wait.
+#
+# Another package can be exempt for a short time: add a
+# "UV_COOLDOWN_EXEMPT += <name>" line below this list, together with a pin
+# in the root pyproject.toml. See "When the wait blocks a release you need"
+# in README.md for the steps.
 UV_COOLDOWN_EXEMPT = rubin-gafaelfawr rubin-repertoire safir safir-arq \
     safir-logging
 

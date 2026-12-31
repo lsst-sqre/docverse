@@ -17,7 +17,7 @@ This repository was originally created for LTD Keeper. During the codebase migra
 - **Server tests**: `uv run --only-group=nox nox -s test`
 - **Client tests**: `uv run --only-group=nox nox -s client_test`
 - **Client package build and checks**: `uv run --only-group=nox nox -s packaging`
-- **Update dependencies and lint hooks**: `make update-deps` (takes releases that are at least seven days old and keeps the hooks pinned to commits; see "Updating dependencies" in `README.md`)
+- **Update dependencies and lint hooks**: `make update-deps` (takes releases that are at least seven days old and keeps the hooks pinned to commits; see "Updating dependencies" in `README.md`). If it stops with "No solution found" or moves a package back to an older release, follow "When the wait blocks a release you need" in `README.md`.
 - **Running specific tests**: pass pytest args after `--`, e.g. `uv run --only-group=nox nox -s test -- tests/path/to/file_test.py`
 
 ## Test naming convention
